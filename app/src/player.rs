@@ -2636,11 +2636,12 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
 
     // Absolute volume slider (Audit 8 M15): a drag sets the
     // volume outright (Python's on_volume_slider ->
-    // set_volume_percent). The backend volume is applied only
-    // while playing — Python does the same because changing
-    // VLC's volume while paused unpauses it (user-reported) —
-    // but the value always persists and the readout always
-    // follows. The tick's programmatic sync is guarded out.
+    // set_volume_percent). The backend tracks it and applies it
+    // to VLC only while playing — changing VLC's volume while
+    // paused unpauses it (user-reported) — so the value always
+    // persists, the readout always follows, and a paused player
+    // picks it up on resume. The tick's programmatic sync is
+    // guarded out.
     {
         let m = media;
         let st = state.clone();
@@ -2649,9 +2650,7 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
                 return;
             }
             let percent = volume_slider.get_value().clamp(0, 100);
-            if m.get_state() == MediaState::Playing {
-                m.set_volume(percent as f64 / 100.0);
-            }
+            m.set_volume(percent as f64 / 100.0);
             persist_volume(percent as f64 / 100.0);
             volume_value.set_value(&format!("{percent}%"));
             crate::msaa_names::set_name(

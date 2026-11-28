@@ -23,7 +23,56 @@ struct Entry {
     engine: Rc<vlc::VlcPlayer>,
     finished: Option<Rc<dyn Fn(())>>,
     ended: bool,
-    desired_volume: Option<f64>,
+    volume: TrackedVolume,
+}
+
+/// The volume the user chose: Python's tracked `self.volume` plus
+/// `_apply_volume_when_ready`. libVLC drops a volume set before its
+/// audio output exists, reports -1 without one, reports the old
+/// value for a moment after a set, and a set while paused unpauses.
+/// Reading VLC's volume back made Volume Up from a loading or
+/// paused player jump to 5%, so the backend keeps the value itself
+/// and re-applies it while playing until VLC reports it back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct TrackedVolume {
+    percent: i32,
+    applied: bool,
+}
+
+impl Default for TrackedVolume {
+    fn default() -> Self {
+        // libVLC starts at 100; nothing to apply until a set.
+        Self {
+            percent: 100,
+            applied: true,
+        }
+    }
+}
+
+impl TrackedVolume {
+    fn set(&mut self, volume: f64) {
+        self.percent = (volume.clamp(0.0, 1.0) * 100.0).round() as i32;
+        self.applied = false;
+    }
+
+    fn get(&self) -> f64 {
+        f64::from(self.percent) / 100.0
+    }
+
+    /// The percent to send VLC this tick, if any. `reported` is
+    /// libVLC's own reading (-1 = no audio output yet).
+    /// ponytail: retries every tick forever on an output that never
+    /// reports the value; Python adopts VLC's value after a few.
+    fn due(&mut self, playing: bool, reported: i32) -> Option<i32> {
+        if self.applied || !playing {
+            return None;
+        }
+        if reported == self.percent {
+            self.applied = true;
+            return None;
+        }
+        Some(self.percent)
+    }
 }
 
 thread_local! {
@@ -57,7 +106,7 @@ impl MediaBackend {
                             engine: Rc::new(engine),
                             finished: None,
                             ended: false,
-                            desired_volume: None,
+                            volume: TrackedVolume::default(),
                         },
                     )
                 });
@@ -193,13 +242,20 @@ impl MediaBackend {
         }
     }
 
+    /// The tracked volume (see `TrackedVolume`), never VLC's
+    /// live reading.
     pub fn get_volume(&self) -> f64 {
-        self.engine().map_or_else(
-            || self.fallback.map_or(1.0, |n| n.get_volume()),
-            |e| e.volume(),
-        )
+        let tracked = ENGINES.with(|registry| {
+            registry
+                .borrow()
+                .get(&self.id)
+                .map(|entry| entry.volume.get())
+        });
+        tracked.unwrap_or_else(|| self.fallback.map_or(1.0, |n| n.get_volume()))
     }
 
+    /// Track the volume; VLC hears it now when playing, else on
+    /// the first tick that is (a paused player stays paused).
     pub fn set_volume(&self, volume: f64) -> bool {
         if !volume.is_finite() {
             return false;
@@ -208,10 +264,13 @@ impl MediaBackend {
         if let Some(engine) = self.engine() {
             ENGINES.with(|registry| {
                 if let Some(entry) = registry.borrow_mut().get_mut(&self.id) {
-                    entry.desired_volume = Some(volume);
+                    entry.volume.set(volume);
                 }
             });
-            engine.set_volume(volume)
+            if engine.state() == 3 {
+                engine.set_volume(volume);
+            }
+            true
         } else {
             self.fallback.is_some_and(|n| n.set_volume(volume))
         }
@@ -303,6 +362,11 @@ impl MediaBackend {
             return;
         };
         let state = engine.state();
+        let reported = if state == 3 {
+            engine.volume_percent()
+        } else {
+            -1
+        };
         let (callback, volume) = ENGINES.with(|registry| {
             let mut registry = registry.borrow_mut();
             let Some(entry) = registry.get_mut(&self.id) else {
@@ -314,16 +378,11 @@ impl MediaBackend {
                 None
             };
             entry.ended = state == 6;
-            // VLC can discard volume set before its audio output exists.
-            let volume = if state == 3 {
-                entry.desired_volume.take()
-            } else {
-                None
-            };
+            let volume = entry.volume.due(state == 3, reported);
             (callback, volume)
         });
-        if let Some(volume) = volume {
-            engine.set_volume(volume);
+        if let Some(percent) = volume {
+            engine.set_volume(f64::from(percent) / 100.0);
         }
         if let Some(callback) = callback {
             callback(());
@@ -373,7 +432,26 @@ fn referer_for_load(url: &str, headers: &[(String, String)]) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::referer_for_load;
+    use super::{TrackedVolume, referer_for_load};
+
+    #[test]
+    fn tracked_volume_never_reads_back_vlc() {
+        let mut v = TrackedVolume::default();
+        v.set(0.4);
+        // Loading or paused: VLC has no output (-1); nothing is
+        // sent and the tracked value stays 40%, so Volume Up is 45%.
+        assert_eq!(v.due(false, -1), None);
+        assert_eq!(v.get(), 0.4);
+        // Playing, output not ready or still on the old value:
+        // send again every tick until VLC reports it.
+        assert_eq!(v.due(true, -1), Some(40));
+        assert_eq!(v.due(true, 100), Some(40));
+        assert_eq!(v.due(true, 40), None);
+        assert_eq!(v.due(true, 100), None, "applied once confirmed");
+        // A new set re-arms it.
+        v.set(1.5);
+        assert_eq!((v.get(), v.due(true, 40)), (1.0, Some(100)));
+    }
 
     #[test]
     fn referer_header_wins_over_default() {

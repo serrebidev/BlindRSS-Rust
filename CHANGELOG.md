@@ -6,6 +6,12 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.126
+
+- Open Media URL plays YouTube links again. A pasted video page went straight to the player, which ended at once and marked the link as finished. It now finds the audio the same way as a YouTube article does.
+- Volume Up and Volume Down step from the volume you set. Pressing them while a stream was loading or paused could drop the volume to 5 percent, and a volume set before the audio started could be lost. The player now keeps your volume and applies it as soon as audio plays.
+- Fixed error log spam while the Open Media URL, Edit Feed, Set Feed Category, New Category and Find prompts were open.
+
 ## 0.1.125
 
 - YouTube videos start playing much faster. BlindRSS now asks YouTube's own app interface for the audio stream directly, the method used by the foo_ytpyp foobar2000 component, instead of running yt-dlp first. yt-dlp is still used for other sites, for video downloads, and as a backup when this fails.

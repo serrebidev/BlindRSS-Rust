@@ -2028,17 +2028,20 @@ fn restore_surface(
 }
 
 /// prompt_text + focus restore to the working surface.
+/// Takes the cell, not a borrow: the prompt is modal, and the
+/// drain and refresh timers borrow `State` while it is open.
+/// A borrow held across it panicked every 150 ms tick.
 fn prompt_focus(
     parent: &impl WxWidget,
     message: &str,
     caption: &str,
     default: &str,
-    state: &State,
+    state: &RefCell<State>,
     tree: &TreeCtrl,
     list: &ListCtrl,
 ) -> Option<String> {
     let value = prompt_text(parent, message, caption, default);
-    restore_focus(state, tree, list);
+    restore_focus(&state.borrow(), tree, list);
     value
 }
 
@@ -6888,7 +6891,7 @@ fn main() {
                 "Feed title:",
                 "Edit Feed",
                 &feed.title,
-                &state_ef.borrow(),
+                &state_ef,
                 &tree_ef,
                 &list_ef,
             ) else {
@@ -6899,7 +6902,7 @@ fn main() {
                 "Feed URL:",
                 "Edit Feed",
                 &feed.url,
-                &state_ef.borrow(),
+                &state_ef,
                 &tree_ef,
                 &list_ef,
             ) else {
@@ -7065,7 +7068,7 @@ fn main() {
                 "Category (blank for none):",
                 "Set Feed Category",
                 feed.category.as_deref().unwrap_or(""),
-                &state_sc.borrow(),
+                &state_sc,
                 &tree_sc,
                 &list_sc,
             ) else {
@@ -7529,14 +7532,14 @@ fn main() {
         let state_om = state.clone();
         let tree_om = tree;
         let list_om = list;
-        let tx_om = tx.clone();
+        let play_om = play_article.clone();
         let act_open_media: Rc<dyn Fn()> = Rc::new(move || {
             let Some(url) = prompt_focus(
                 &frame_om,
                 "Media URL:",
                 "Open Media URL",
                 "",
-                &state_om.borrow(),
+                &state_om,
                 &tree_om,
                 &list_om,
             ) else {
@@ -7553,7 +7556,13 @@ fn main() {
             let article = blindrss_core::Article {
                 id: url.clone(),
                 feed_id: String::new(),
-                title: blindrss_core::media_url::title_from_url(&url),
+                // yt-dlp pages have no file name ("watch"): name
+                // them by the link, direct files by their name.
+                title: if blindrss_core::media::is_ytdlp_supported(&url) {
+                    url.clone()
+                } else {
+                    blindrss_core::media_url::title_from_url(&url)
+                },
                 url: url.clone(),
                 content: None,
                 description: None,
@@ -7564,25 +7573,14 @@ fn main() {
                 media_url: Some(url.clone()),
                 media_type: None,
             };
-            // The session opens before anything resolves
-            // (M11); pasting the URL that is already loaded
-            // toggles it instead.
-            let pgen = match player::begin_play(&frame_om, &article) {
-                player::BeginOutcome::Toggled => return,
-                player::BeginOutcome::Loading(pgen) => pgen,
-            };
-            {
-                let mut st = state_om.borrow_mut();
-                st.pending_play = Some(article.clone());
-                st.pending_play_gen = pgen;
-            }
-            frame_om.set_status_text("Loading media...", 0);
-            let tx = tx_om.clone();
-            let path = db_path();
-            std::thread::spawn(move || {
-                let headers = playback_headers_for(&article, &url, &path);
-                let _ = tx.send(RefreshMsg::MediaReady(pgen, article.id, Ok((url, headers))));
-            });
+            // Same resolve chain as activating an article
+            // (Python's stream_media_url -> load_media with
+            // use_ytdlp): a YouTube page goes through InnerTube
+            // or yt-dlp. Handing the page URL straight to VLC
+            // "played" the HTML, ended at once and marked the
+            // link completed. play_article opens the session
+            // first (M11) and toggles an already-loaded URL.
+            play_om(article);
         });
 
         // Video Search (Tools): cross-site yt-dlp search dialog;
@@ -9008,7 +9006,7 @@ fn main() {
                     "Category name:",
                     "New Category",
                     "",
-                    &state_ac.borrow(),
+                    &state_ac,
                     &tree,
                     &list,
                 );
@@ -9726,7 +9724,7 @@ fn main() {
                     "Find in article:",
                     "Find",
                     &current,
-                    &state_fd.borrow(),
+                    &state_fd,
                     &tree,
                     &list,
                 );

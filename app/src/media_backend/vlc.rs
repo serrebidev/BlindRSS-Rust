@@ -417,8 +417,9 @@ impl VlcPlayer {
     pub fn is_seekable(&self) -> bool {
         unsafe { (self.api.media_player_is_seekable)(self.player) != 0 }
     }
-    pub fn volume(&self) -> f64 {
-        unsafe { (self.api.audio_get_volume)(self.player) }.max(0) as f64 / 100.0
+    /// libVLC's volume in percent; -1 while no audio output exists.
+    pub fn volume_percent(&self) -> i32 {
+        unsafe { (self.api.audio_get_volume)(self.player) }
     }
     pub fn set_volume(&self, volume: f64) -> bool {
         unsafe {

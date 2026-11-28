@@ -9230,3 +9230,32 @@ AirPlay RAOP sender. Non-http sources get none (ffmpeg rejects them).
 Not in Python, which has the same gap. Test:
 `silence::tests::http_scans_reconnect_and_local_scans_do_not` (red
 before the fix).
+
+## v0.1.126: Open Media URL resolve, tracked player volume
+
+Open Media URL handed the pasted link straight to the player. A
+YouTube watch page reached VLC as HTML, ended at once, and was stored
+as completed (playback_state `article:<url>`, title `watch`, no
+duration). Python's `stream_media_url` loads with
+`use_ytdlp=is_ytdlp_supported(url)`; the Rust action now calls the
+shared `play_article` core (downloaded file, enclosure, InnerTube,
+yt-dlp), and a yt-dlp page is titled by its link, as Python leaves
+the file-name title to direct files only.
+
+`prompt_focus` took `&State`, so its six callers held a `State`
+borrow across the modal prompt and the drain and refresh timers
+panicked on every tick (`RefCell already borrowed` at the tick's
+`borrow_mut`). It now takes `&RefCell<State>` and borrows after the
+prompt closes; the old call shape no longer type-checks.
+
+Volume: the port read libVLC's live volume back for Volume Up/Down.
+libVLC reports -1 without an audio output (loading, paused, stopped),
+which became 0, so a step there set 5%; it also lags a set by a
+moment. The one-shot `desired_volume` re-apply fired on the first
+Playing state, often before the output existed, and was then lost.
+`media_backend::TrackedVolume` is Python's tracked `self.volume` plus
+`_apply_volume_when_ready`: Up/Down step from the tracked value, VLC
+hears a set only while playing (a set while paused unpauses), and the
+tick re-applies it until VLC reports it back. Python adopts VLC's
+value after repeated refusals; the port keeps retrying. Test:
+`media_backend::tests::tracked_volume_never_reads_back_vlc`.
