@@ -1,2 +1,5 @@
 [alias]
-xtask = "run --package xtask --"
+# Own target dir: xtask builds wxdragon with ship-shape's smaller feature set,
+# and sharing target/debug rewrote the app's wx CMake cache (wxUSE_PRINT=OFF),
+# breaking the next app link with unresolved wxd_Print* symbols.
+xtask = "run --package xtask --target-dir target/xtask --"

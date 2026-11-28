@@ -141,6 +141,11 @@ stated here and in `docs/PARITY.md`.
   first. A fresh configure also needs Ninja on PATH. Deleting the cmake dirs
   alone is not enough: cargo keeps the sys fingerprint fresh and never
   reruns CMake, which surfaces as LNK1104 on `WebView2LoaderStatic.lib`.
+  Since 2026-11-28 the `cargo xtask` alias (`.cargo/config.toml`) builds in
+  `target/xtask`, so it no longer touches `target/debug`; `cargo build -p
+  xtask` into the shared dir still does. A long PATH also breaks the wx
+  CMake build on Windows ("The input line is too long" at `lib.exe`):
+  build from a short PATH.
 - Updater visibility: the in-app self-update reads only the latest
   published Forgejo release (`https://git.serrebiradio.com/api/v1`, no
   GitHub fallback). A release that stays a draft, or is not Latest,
