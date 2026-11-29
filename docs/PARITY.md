@@ -9259,3 +9259,17 @@ hears a set only while playing (a set while paused unpauses), and the
 tick re-applies it until VLC reports it back. Python adopts VLC's
 value after repeated refusals; the port keeps retrying. Test:
 `media_backend::tests::tracked_volume_never_reads_back_vlc`.
+
+## Sky inline "More from Sky News" widget — v0.1.127 (2026-11-29, VERIFIED)
+
+Brandon's report: Sky News articles in full-text mode carry "More from Sky News: Musk pledges SpaceX shares for every American child Stadium-sized crater left in asteroid after NASA test" in the middle of the text (sample: the SpaceX/Starlink story, 13618113).
+
+Diagnosis (live evidence): Sky embeds the related-stories widget mid-article as one `<p><strong>` holding the label, a `<br>`, and the teaser links. Extraction flattens it into a single line — label, colon, headlines run together. The ported `strip_sky_related_sections` (Python `_strip_sky_related_sections`) only matches the label as a standalone line and truncates there — the trailing-footer shape — so the flattened inline line survived. Reproduced locally by running `extract_article` on the real page (fetched through the Translate proxy; Akamai 403s a plain client here): the widget line appeared verbatim between the Parnell paragraph and the Iranian Foreign Ministry paragraph, source "base".
+
+Fix (commit b9f026d): `strip_sky_related_sections` in crates/core/src/postprocess.rs now also drops any line that starts with the label ("More from Sky News" / "More from Sky News Entertainment") and carries headline text after the colon — the flattened widget shape — while keeping the rest of the body. The standalone-heading truncation is unchanged. Host-gated to news.sky.com as before; a prose line merely mentioning the label mid-sentence is untouched (guarded by test). This goes one step past Python, whose strip has the same flattened-line gap; recorded here as a deliberate beat-Python fix.
+
+Tests: `sky_flattened_inline_widget_line_removed_mid_body` (batch25_slice) and `sky_article_fixture_extracts` (extract_parity, new fixture tests/fixtures/sky_article.html built from the real story's markup and paragraphs — asserts the widget is gone and the paragraphs before and after it survive). Full local gate on the final tree: fmt --check 0, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 1139 passed / 0 failed, cargo build -p blindrss 0.
+
+Ship (VERIFIED by direct reads): commits b9f026d + 14e8ad7 pushed to Forgejo main, tag v0.1.127, GitHub Release run 46315887733 conclusion success (Package xcode-27, ubuntu-latest, windows-latest and Publish all success). Forgejo release v0.1.127 exists, draft=false, exactly the 7 contract assets, body = CHANGELOG 0.1.127 section, /releases/latest = v0.1.127. BlindRSS.tar.gz signature verified locally (SIGNATURE VALID + tamper control). `cargo xtask update-check 0.1.126` exits 0: 0.1.126 is offered v0.1.127 and the download verifies.
+
+Brandon's acceptance check: open any Sky News story with a mid-article "More from Sky News" block in full-text mode (the SpaceX/Starlink story above is one) — the story should read straight through with no related-headlines line in the middle.
