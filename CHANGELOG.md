@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.127
+
+- Sky News articles in full-text mode no longer carry a "More from Sky News" related-stories line in the middle of the story. Sky embeds that widget between paragraphs, and it flattened into the text with its headlines run together; it is now removed, and the story reads straight through.
+
 ## 0.1.126
 
 - Open Media URL plays YouTube links again. A pasted video page went straight to the player, which ended at once and marked the link as finished. It now finds the audio the same way as a YouTube article does.
