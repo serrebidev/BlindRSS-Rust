@@ -321,6 +321,29 @@ fn sky_related_sections_removed() {
 }
 
 #[test]
+fn sky_flattened_inline_widget_line_removed_mid_body() {
+    // Brandon's report, 2026-11-29: the inline widget flattens to
+    // one line — label, colon, headlines run together — mid-body.
+    // Only that line goes; the story continues after it.
+    let text = "In a post on X, the spokesperson said the department had no record of the report.\nMore from Sky News: Musk pledges SpaceX shares for every American child Stadium-sized crater left in asteroid after NASA test\nThe Iranian Foreign Ministry did not immediately respond to a request for comment.";
+    let cleaned = pp(
+        text,
+        "https://news.sky.com/story/spacex-rejects-report-starlink-was-used-by-iran-against-us-forces-13618113",
+    );
+    assert!(!cleaned.contains("More from Sky News"), "{cleaned}");
+    assert!(!cleaned.contains("Stadium-sized crater"), "{cleaned}");
+    assert!(cleaned.contains("no record of the report"), "{cleaned}");
+    assert!(cleaned.contains("Iranian Foreign Ministry"), "{cleaned}");
+    // The flattened line is Sky-only: another host keeps its text.
+    assert_eq!(pp(text, "https://example.com/story"), text);
+    // A prose line that merely mentions the label mid-sentence is
+    // not a widget line and stays.
+    let prose =
+        "The presenter said there would be more from Sky News: coverage continues after the break.";
+    assert_eq!(pp(prose, "https://news.sky.com/story/example-1"), prose);
+}
+
+#[test]
 fn atlantic_read_cards_removed() {
     let text = "Opening paragraph of the story.\n[Read: Is Marco Rubio the happiest Cabinet member?]\nMiddle paragraph of the story.\n[Read: How to fix the mess of college sports]\nClosing paragraph of the story.";
     let cleaned = pp(

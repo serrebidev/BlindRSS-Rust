@@ -1046,6 +1046,18 @@ static SKY_RELATED_SECTION_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?im)^\s*more\s+from\s+sky\s+news(?:\s+entertainment)?\s*[:–—-]?\s*$").unwrap()
 });
 
+/// Sky's inline mid-article widget is one `<p><strong>` holding the
+/// label, a `<br>`, and the teaser links — extraction flattens it
+/// into a single line: the label, a colon, then the headlines run
+/// together (Brandon's report, 2026-11-29, SpaceX/Starlink story).
+/// The standalone-heading pattern above never matches that line, so
+/// the widget survived into the middle of the text. A line that
+/// STARTS with the label and carries headline text after the colon
+/// is the flattened widget, never article prose.
+static SKY_RELATED_FLAT_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?i)^\s*more\s+from\s+sky\s+news(?:\s+entertainment)?\s*[:–—-]\s*\S").unwrap()
+});
+
 /// Python `_strip_sky_related_sections`.
 pub fn strip_sky_related_sections(text: &str) -> String {
     // Akamai bot wall: Sky serves "Powered and protected by
@@ -1065,6 +1077,22 @@ pub fn strip_sky_related_sections(text: &str) -> String {
     if text.is_empty() {
         return String::new();
     }
+    // Flattened inline widget lines (label + headlines on one line,
+    // anywhere in the body): drop just those lines, keep the rest.
+    let owned;
+    let text = if text.lines().any(|ln| SKY_RELATED_FLAT_RE.is_match(ln)) {
+        owned = text
+            .lines()
+            .filter(|ln| !SKY_RELATED_FLAT_RE.is_match(ln))
+            .collect::<Vec<_>>()
+            .join("\n");
+        if owned.trim().is_empty() {
+            return text.to_string();
+        }
+        owned.as_str()
+    } else {
+        text
+    };
     let Some(m) = SKY_RELATED_SECTION_RE.find(text) else {
         return text.to_string();
     };

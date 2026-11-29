@@ -135,6 +135,35 @@ fn bbc_current_article_fixture_extracts() {
 }
 
 #[test]
+fn sky_article_fixture_drops_inline_related_widget() {
+    // Brandon's report, 2026-11-29: Sky's inline "More from Sky
+    // News" widget (one <p><strong> holding the label and the teaser
+    // links) flattened into a single line in the middle of the text.
+    // The widget line goes; the paragraphs before AND after stay.
+    let html = include_str!("fixtures/sky_article.html");
+    let (text, _) = article_text(extract_article(
+        html,
+        "https://news.sky.com/story/spacex-rejects-report-starlink-was-used-by-iran-against-us-forces-13618113",
+        None,
+    ));
+    assert!(!text.contains("More from Sky News"), "{text}");
+    assert!(!text.contains("Stadium-sized crater"), "{text}");
+    assert!(!text.contains("Musk pledges SpaceX shares"), "{text}");
+    assert!(
+        text.contains("chief Pentagon spokesperson Sean Parnell"),
+        "{text}"
+    );
+    assert!(
+        text.contains("The Iranian Foreign Ministry did not immediately respond"),
+        "{text}"
+    );
+    assert!(
+        text.contains("maintained tight control of internet access"),
+        "{text}"
+    );
+}
+
+#[test]
 fn bbc_404_fixture_is_gated_not_an_article() {
     // The error page must never be presented as an article: its
     // readability result is a headline river behind an "Error 404"
