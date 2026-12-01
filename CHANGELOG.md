@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.128
+
+- Articles with an embedded video or audio clip no longer read the clip's web address in the middle of the text. WordPress sites such as Windows Latest put a bare link to the .mp4 file inside the video player as a fallback for old browsers, and it was read out as a line of its own in both the feed text and full text. It is now skipped on every site.
+
 ## 0.1.127
 
 - Sky News articles in full-text mode no longer carry a "More from Sky News" related-stories line in the middle of the story. Sky embeds that widget between paragraphs, and it flattened into the text with its headlines run together; it is now removed, and the story reads straight through.
