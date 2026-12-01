@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.129
+
+- Arrowing through the feeds tree, moving through the article list, and switching back to BlindRSS with Alt+Tab no longer lag or freeze the screen reader on large libraries. Every category, the All Articles view and Favorites loaded by sorting the whole article store on each move, which took up to several seconds with tens of thousands of articles; they now load straight from a new database index in a few hundredths of a second. The app also no longer stops responding for a few seconds right after it starts, so the window is announced as soon as it opens. The first start after updating builds the index once, which takes about a second on a large library.
+
 ## 0.1.128
 
 - Articles with an embedded video or audio clip no longer read the clip's web address in the middle of the text. WordPress sites such as Windows Latest put a bare link to the .mp4 file inside the video player as a fallback for old browsers, and it was read out as a line of its own in both the feed text and full text. It is now skipped on every site.
