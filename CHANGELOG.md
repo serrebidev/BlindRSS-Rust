@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.131
+
+- Arrowing through the feeds tree no longer freezes the screen reader every couple of seconds on large libraries. Every two seconds the app counted unread articles and podcasts for the tray tooltip, and that count read through every unread article, which took about half a second with tens of thousands of them; any key pressed then waited. The count now comes straight from a new database index in a few thousandths of a second. The first start after updating builds the index once, which takes under a second on a large library.
+
 ## 0.1.130
 
 - Moving through the feeds tree is now immediate on large libraries. After 0.1.129 sped up loading, filling the article list itself still took up to half a second per category, because every cell of every row was added one at a time and the screen reader had to follow each one. The article list now supplies its rows only when they are shown, so switching categories fills the list in a few hundredths of a second and the screen reader no longer stalls.
