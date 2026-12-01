@@ -9290,7 +9290,7 @@ Tests: `wordpress_video_fallback_link_is_not_read` (article_display_regressions;
 
 Real page re-probed after the fix: 0 `.mp4` lines in Python feed body and full text, and in the iOS `plainText` of the real feed body (compiled locally with Windows Swift). Local gate: fmt, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 0 failed; Python suite 2854 passed.
 
-## Tree, list and Alt+Tab lag on a large hosted cache — v0.1.129 (2026-11-30)
+## Tree, list and Alt+Tab lag on a large hosted cache — v0.1.129 (2026-11-30, VERIFIED)
 
 Report (NVDA debug log): after launch nothing was announced until Tab; arrowing the tree froze NVDA for 5 s ("Potential freeze" watchdog) and the queued category names came out together; arrowing the article list and Alt+Tab back in stalled while the startup refresh ran. The log's startup focus came from a window owned by dwm.exe — Windows' "not responding" ghost — so BlindRSS's UI thread was hung, not silent.
 
@@ -9299,5 +9299,7 @@ Diagnosis (measured on a backup copy of the owner's Miniflux cache: 56,557 artic
 Fix: schema init (after the column-migration loop, which is where older databases gain `category_override`) creates `idx_articles_view_order ON articles (COALESCE(date, ''), id, feed_id, category_override, is_read, is_favorite)`. The expression matches `view_order`'s default exactly, so default views page in index order and counts are index-only. `view_where`'s read-filter clauses use unary `+a.is_read` so the planner keeps to that index. Additive and non-destructive; the Python app ignores it (dual-run safe). One-time build on first open: 0.88 s on the 1.6 GB copy. After: every count + page for All, Favorites and each top-level category, default and unread, is 15-55 ms total.
 
 Test: `default_views_page_in_index_order_without_sorting` (audit8_task11_slice) pins, via the new `Db::articles_view_page_plan`, that All, a category (with and without the unread filter) and Favorites, both directions, page through `idx_articles_view_order` with no "TEMP B-TREE FOR ORDER BY". Local gate: fmt, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 1093 passed / 0 failed. Non-date sorts (name, author, feed, status) still sort in SQL and were not measured.
+
+Ship (VERIFIED by direct reads): commits 4fd217e + 4340379, tag v0.1.129, GitHub Release run 46582593304 success (Package ubuntu-latest, xcode-27, windows-latest, Publish). Forgejo release v0.1.129 draft=false, exactly the 7 contract assets, /releases/latest = v0.1.129; `cargo xtask update-check 0.1.128` offers v0.1.129 and the download verifies. Owner acceptance check: on the large Miniflux library, arrow down the tree through the categories and through the article list, and Alt+Tab back in, while a refresh runs; NVDA should keep up with no freeze, and the window should be announced on launch without pressing Tab.
 
 Not changed: the double announcement of the first row when tabbing into the list (log shows it twice 30 ms apart), and items 10/11 reading the same text — real duplicate Miniflux entries (521862/521863, same URL).
