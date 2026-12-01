@@ -117,13 +117,22 @@ fn unread_split_counts_articles_and_podcasts() {
          INSERT INTO articles (id,feed_id,title,url,is_read,media_url) \
          VALUES ('a2','f1','Episode','https://example.com/2',0,'https://example.com/ep.mp3');
          INSERT INTO articles (id,feed_id,title,url,is_read,media_url) \
-         VALUES ('a3','f1','Heard','https://example.com/3',1,'https://example.com/old.mp3');",
+         VALUES ('a3','f1','Heard','https://example.com/3',1,'https://example.com/old.mp3');
+         INSERT INTO articles (id,feed_id,title,url,is_read,media_url) \
+         VALUES ('a4','f1','Empty media','https://example.com/4',0,'');",
     )
     .unwrap();
     drop(conn);
     let db = Db::open(&path).unwrap();
-    assert_eq!(db.unread_split().unwrap(), (1, 1));
-    assert_eq!(db.mark_all_read(None).unwrap(), 2);
+    assert_eq!(db.unread_split().unwrap(), (2, 1));
+    // Index-only: reading media_url from the rows walked every
+    // unread body (500 ms per tray tick on a 1.6 GB cache).
+    let plan = db.unread_split_plan().unwrap().join(" | ");
+    assert!(
+        plan.contains("COVERING INDEX idx_articles_unread_media"),
+        "{plan}"
+    );
+    assert_eq!(db.mark_all_read(None).unwrap(), 3);
     assert_eq!(db.unread_split().unwrap(), (0, 0));
     std::fs::remove_file(&path).ok();
 }

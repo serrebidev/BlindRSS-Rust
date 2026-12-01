@@ -9315,3 +9315,17 @@ Fix: the main article list is a virtual list (`ListCtrlStyle::Virtual`, wxDragon
 Measured after (same hidden run): refill total 50-82 ms per category (was 216-375 ms), insert step 9-34 ms. Cross-process `LVM_GETITEMTEXTW` (the path screen readers use for SysListView32) on the running build returns all 7 cells for rows 0-2 and the "Load more items (Enter)" placeholder at 400, owner-data style set. UI Automation exposure is identical between v0.1.129 and this build. Gate: fmt, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 1093 passed / 0 failed. NVDA reading of the list is the owner's acceptance check.
 
 Ship (VERIFIED by direct reads): commits 2ce0873 + bd8547c, tag v0.1.130, GitHub Release run 46587536597 success (Package xcode-27, windows-latest, ubuntu-latest, Publish). Forgejo release v0.1.130 draft=false, exactly the 7 contract assets, /releases/latest = v0.1.130; `cargo xtask update-check 0.1.129` offers v0.1.130 and the download verifies.
+
+## Tray unread split froze the UI every ~2 s — unreleased (2026-12-01)
+
+Report (NVDA debug log): after v0.1.130, fast tree arrowing still froze NVDA from time to time. The log has watchdog "Potential freeze" lines at 48.9 s, 51.4 s and 53.9 s, each recovering after 1.0 s, so the freezes were exactly 2.5 s apart.
+
+Diagnosis (measured on a copy of the owner's Miniflux cache: release build, hidden window, Home then 7 Down and 7 Up three times, keys 170 ms apart posted to the tree, UI-thread latency probed with SendMessageTimeout WM_NULL every 5 ms, temporary per-handler timing): one drain-timer tick in every 14 took 500-780 ms with no refill in it. That tick refreshes the tray, and `Db::unread_split` (Forgejo #2) read `media_url` for all 57,255 unread rows. `media_url` is stored after `content`, so each row read walked that body's overflow pages: 500-550 ms per call. The refills themselves stayed at 15-92 ms. `unread_count` was already index-only (2-4 ms).
+
+Fix: schema init adds `idx_articles_unread_media ON articles (is_read, (media_url IS NOT NULL AND media_url <> ''))`, and `unread_split` counts with that exact expression, so it reads the index alone: 3.5 ms (was 512 ms), with the same counts. The index is additive and non-destructive. The Python app ignores it (dual-run safe). It is built once on first open: 0.6 s on the 1.6 GB copy. The same fix covers the startup tray tooltip and the Announce Unread shortcut, which call the same query.
+
+Measured after (same probe): longest UI stall 88 ms (was 591 ms), with no stall over 100 ms; the longest tick was 92 ms.
+
+Test: `unread_split_counts_articles_and_podcasts` (articles_slice) now pins the plan to `COVERING INDEX idx_articles_unread_media` (fails without the index) and counts an empty-string media URL as an article. Gate: fmt, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 1093 passed / 0 failed.
+
+Not changed: each tree move still refills on the next 150 ms tick (15-92 ms), because the owner's key interval (~170 ms) is longer than the tick. A settle delay would skip the nodes passed through.

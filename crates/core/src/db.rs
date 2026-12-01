@@ -253,6 +253,19 @@ CREATE INDEX IF NOT EXISTS idx_chapters_article_id_start
 const VIEW_ORDER_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_articles_view_order ON articles \
      (COALESCE(date, ''), id, feed_id, category_override, is_read, is_favorite);";
 
+/// The tray's unread article/podcast split, answered from the index
+/// alone. Reading `media_url` from the rows walked every unread
+/// body's overflow pages: 500 ms per call on a 57k-unread (1.6 GB)
+/// Miniflux cache, run on the UI thread every ~2 s, which froze tree
+/// arrowing under NVDA (lag report, 2026-12-01). `UNREAD_SPLIT_SQL`
+/// must use this exact expression.
+const UNREAD_MEDIA_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_articles_unread_media ON articles \
+     (is_read, (media_url IS NOT NULL AND media_url <> ''));";
+
+const UNREAD_SPLIT_SQL: &str = "SELECT COUNT(*) - COALESCE(SUM(media_url IS NOT NULL AND media_url <> ''), 0), \
+     COALESCE(SUM(media_url IS NOT NULL AND media_url <> ''), 0) \
+     FROM articles WHERE is_read = 0";
+
 const MIGRATION_COLUMNS: [(&str, &str, &str); 13] = [
     ("feeds", "last_error", "TEXT"),
     ("feeds", "last_error_at", "REAL"),
@@ -635,6 +648,7 @@ impl Db {
         // After the column loop: older databases only gain
         // category_override there.
         self.conn.execute_batch(VIEW_ORDER_INDEX)?;
+        self.conn.execute_batch(UNREAD_MEDIA_INDEX)?;
         Ok(())
     }
 
@@ -1219,13 +1233,19 @@ impl Db {
     /// carrying a media URL — the same test the media
     /// filters use.
     pub fn unread_split(&self) -> rusqlite::Result<(i64, i64)> {
-        self.conn.query_row(
-            "SELECT COALESCE(SUM(CASE WHEN media_url IS NULL OR media_url = '' THEN 1 ELSE 0 END), 0), \
-             COALESCE(SUM(CASE WHEN media_url IS NOT NULL AND media_url <> '' THEN 1 ELSE 0 END), 0) \
-             FROM articles WHERE is_read = 0",
-            [],
-            |r| Ok((r.get(0)?, r.get(1)?)),
-        )
+        self.conn
+            .query_row(UNREAD_SPLIT_SQL, [], |r| Ok((r.get(0)?, r.get(1)?)))
+    }
+
+    /// SQLite's plan for `unread_split`, so tests can pin that it
+    /// stays index-only.
+    #[doc(hidden)]
+    pub fn unread_split_plan(&self) -> rusqlite::Result<Vec<String>> {
+        let mut stmt = self
+            .conn
+            .prepare(&format!("EXPLAIN QUERY PLAN {UNREAD_SPLIT_SQL}"))?;
+        let rows = stmt.query_map([], |r| r.get::<_, String>(3))?;
+        rows.collect()
     }
 
     pub fn article_by_id(&self, article_id: &str) -> rusqlite::Result<Option<Article>> {
