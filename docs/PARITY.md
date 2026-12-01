@@ -9304,7 +9304,7 @@ Ship (VERIFIED by direct reads): commits 4fd217e + 4340379, tag v0.1.129, GitHub
 
 Not changed: the double announcement of the first row when tabbing into the list (log shows it twice 30 ms apart), and items 10/11 reading the same text — real duplicate Miniflux entries (521862/521863, same URL).
 
-## Virtual article list — v0.1.130 (2026-11-30)
+## Virtual article list — v0.1.130 (2026-11-30, VERIFIED)
 
 Report: after v0.1.129 (index live, confirmed in the owner's database and `blindrss.log`), tree arrowing still stalled 0.55-0.7 s on some moves, with NVDA watchdog "potential freeze" lines.
 
@@ -9313,3 +9313,5 @@ Diagnosis (measured in the real app, release build, hidden window, owner's data 
 Fix: the main article list is a virtual list (`ListCtrlStyle::Virtual`, wxDragon `set_virtual_text_callback`). A refill precomputes every row's cell text off the paint path (`article_row_cells`, the same `article_cell`/annotation logic as before) into a shared row store kept outside the `State` borrow, then sets one item count (count 0 first, so old selection/focus states drop as deleting items did) and invalidates. Load more splices the store; live title/media cell updates and Detect Audio write one cell and refresh that row; `get_item_text` reads the store. Selection reading (`get_next_item`), item states, and type-ahead find (wx answers `LVN_ODFINDITEM` from the same callback) work unchanged on owner-data lists. The deleted-articles dialog keeps its ordinary list.
 
 Measured after (same hidden run): refill total 50-82 ms per category (was 216-375 ms), insert step 9-34 ms. Cross-process `LVM_GETITEMTEXTW` (the path screen readers use for SysListView32) on the running build returns all 7 cells for rows 0-2 and the "Load more items (Enter)" placeholder at 400, owner-data style set. UI Automation exposure is identical between v0.1.129 and this build. Gate: fmt, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 1093 passed / 0 failed. NVDA reading of the list is the owner's acceptance check.
+
+Ship (VERIFIED by direct reads): commits 2ce0873 + bd8547c, tag v0.1.130, GitHub Release run 46587536597 success (Package xcode-27, windows-latest, ubuntu-latest, Publish). Forgejo release v0.1.130 draft=false, exactly the 7 contract assets, /releases/latest = v0.1.130; `cargo xtask update-check 0.1.129` offers v0.1.130 and the download verifies.
