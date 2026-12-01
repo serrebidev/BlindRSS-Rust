@@ -2286,6 +2286,10 @@ struct State {
     /// runs it once for the node the user lands on instead of
     /// refilling for every node arrowed past.
     refill_pending: bool,
+    /// Cell text for every row of the (virtual) article list,
+    /// shared with its text callback. Kept outside the State
+    /// borrow so the callback never collides with one.
+    list_rows: ListRows,
     /// The view whose rows the article list shows, and each left
     /// view's place (Python's per-view state): returning to All
     /// Articles restores ITS place, not the article another folder
@@ -3718,27 +3722,110 @@ fn sort_for_display(
 /// cell its playback annotation (Audit 8 G11), both composed
 /// from the precomputed `annotations` — no database work
 /// happens here.
-fn insert_article_rows(
-    list: &ListCtrl,
+/// The article list's row store: one Vec of cell strings per row
+/// (column 0 = title). The list is virtual (lag report,
+/// 2026-11-30): inserting 400 rows x 7 columns was ~2,800 native
+/// calls, each an accessibility event NVDA had to process, which
+/// cost 0.2-0.4 s per refill hidden and over 0.6 s with NVDA
+/// tracking the window. Now a refill sets one item count and the
+/// control asks for the cells it shows.
+type ListRows = Rc<RefCell<Vec<Vec<String>>>>;
+
+/// Wire the article list's text callback to the row store.
+fn attach_list_rows(list: &ListCtrl, rows: &ListRows) {
+    let rows = rows.clone();
+    list.set_virtual_text_callback(move |item, col| {
+        // try_borrow: a write in progress shows an empty cell for
+        // one paint instead of panicking; writers never call into
+        // the control while holding the borrow.
+        rows.try_borrow()
+            .ok()
+            .and_then(|r| {
+                r.get(item.max(0) as usize)
+                    .and_then(|row| row.get(col.max(0) as usize))
+                    .cloned()
+            })
+            .unwrap_or_default()
+    });
+}
+
+/// Replace every row. Count 0 first drops the old rows'
+/// selection/focus states, as deleting real items did.
+fn list_replace_rows(state: &State, list: &ListCtrl, rows: Vec<Vec<String>>) {
+    let n = rows.len() as i64;
+    list.set_item_count(0);
+    *state.list_rows.borrow_mut() = rows;
+    list.set_item_count(n);
+    if n > 0 {
+        list.refresh_items(0, n - 1);
+    }
+}
+
+/// Truncate to `len` rows, then append `rows`.
+fn list_splice_rows(state: &State, list: &ListCtrl, len: usize, rows: Vec<Vec<String>>) {
+    let n = {
+        let mut store = state.list_rows.borrow_mut();
+        store.truncate(len);
+        store.extend(rows);
+        store.len() as i64
+    };
+    list.set_item_count(n);
+    if n > len as i64 {
+        list.refresh_items(len as i64, n - 1);
+    }
+}
+
+fn list_cell(state: &State, row: usize, col: usize) -> String {
+    state
+        .list_rows
+        .borrow()
+        .get(row)
+        .and_then(|r| r.get(col))
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn list_set_cell(state: &State, list: &ListCtrl, row: usize, col: usize, text: &str) {
+    {
+        let mut store = state.list_rows.borrow_mut();
+        let Some(cells) = store.get_mut(row) else {
+            return;
+        };
+        if cells.len() <= col {
+            cells.resize(col + 1, String::new());
+        }
+        cells[col] = text.to_string();
+    }
+    list.refresh_item(row as i64);
+}
+
+/// The "Load more items (Enter)" placeholder row.
+fn load_more_row() -> Vec<String> {
+    vec![t("Load more items (Enter)")]
+}
+
+/// Cell text for article rows, column order = `visible`.
+fn article_row_cells(
     rows: &[Article],
-    start: usize,
     feed_titles: &std::collections::HashMap<&str, &str>,
     visible: &[&blindrss_core::article_columns::ColumnLayout],
     annotations: &RowAnnotations,
-) {
+) -> Vec<Vec<String>> {
     let date_clock = (now_unix(), local_utc_offset_secs());
-    for (j, a) in rows.iter().enumerate() {
-        let i = (start + j) as i64;
-        list.insert_item(i, &annotations.title_for(a), None);
-        for (col_idx, col) in visible.iter().enumerate().skip(1) {
-            let cell = if col.key == "media" {
-                annotations.media_for(a)
-            } else {
-                article_cell(a, &col.key, feed_titles, date_clock)
-            };
-            list.set_item_text_by_column(i, col_idx as i32, &cell);
-        }
-    }
+    rows.iter()
+        .map(|a| {
+            let mut cells = Vec::with_capacity(visible.len().max(1));
+            cells.push(annotations.title_for(a));
+            for col in visible.iter().skip(1) {
+                cells.push(if col.key == "media" {
+                    annotations.media_for(a)
+                } else {
+                    article_cell(a, &col.key, feed_titles, date_clock)
+                });
+            }
+            cells
+        })
+        .collect()
 }
 
 /// Refresh the row-annotation cache for `ids` (Audit 8 G11):
@@ -3772,14 +3859,12 @@ fn load_more_articles(state: &mut State, list: &ListCtrl) {
     let page = db
         .articles_view_page(&view_query(state), ARTICLE_PAGE, offset)
         .unwrap_or_default();
-    list.freeze();
-    // The placeholder row sits at `offset`; it goes first.
-    list.delete_item(offset as i64);
     if page.is_empty() {
         // The library shrank under the view (deletions since
-        // the count was taken): stop offering more.
+        // the count was taken): stop offering more. The
+        // placeholder row at `offset` goes.
         state.view_total = offset as i64;
-        list.thaw();
+        list_splice_rows(state, list, offset, Vec::new());
         return;
     }
     // Appended pages reuse the render's annotation cache,
@@ -3795,20 +3880,14 @@ fn load_more_articles(state: &mut State, list: &ListCtrl) {
         .collect();
     let layout = effective_column_layout(state);
     let visible = blindrss_core::article_columns::visible_columns(&layout);
-    insert_article_rows(
-        list,
-        &page,
-        offset,
-        &feed_titles,
-        &visible,
-        &state.row_annotations,
-    );
+    let mut cells = article_row_cells(&page, &feed_titles, &visible, &state.row_annotations);
+    drop(feed_titles);
     state.articles.extend(page);
     if state.view_total > state.articles.len() as i64 {
-        let at = state.articles.len() as i64;
-        list.insert_item(at, &t("Load more items (Enter)"), None);
+        cells.push(load_more_row());
     }
-    list.thaw();
+    // The placeholder row sat at `offset`; the new rows replace it.
+    list_splice_rows(state, list, offset, cells);
     // Land the user on the first new row.
     list.set_item_state(
         offset as i64,
@@ -4203,9 +4282,8 @@ fn refill_inner(state: &mut State, list: &ListCtrl) {
     if sig != state.cols_sig {
         setup_article_columns_for_view(state, list);
         state.cols_sig = sig;
-    } else {
-        list.delete_all_items();
     }
+    list_replace_rows(state, list, Vec::new());
     state.articles.clear();
     // Paging state belongs to the view being built; only the
     // paged paths below re-arm it.
@@ -4367,23 +4445,17 @@ fn render_refill_rows(state: &mut State, list: &ListCtrl, loaded: Vec<Article>) 
         .iter()
         .map(|f| (f.id.as_str(), f.title.as_str()))
         .collect();
-    insert_article_rows(
-        list,
-        &loaded,
-        0,
-        &feed_titles,
-        &visible,
-        &state.row_annotations,
-    );
+    let mut cells = article_row_cells(&loaded, &feed_titles, &visible, &state.row_annotations);
+    drop(feed_titles);
     state.articles = loaded;
     // Paged view with rows still unloaded: Python's trailing
     // placeholder row. It is a display row only — selection
     // plumbing resolves articles through `articles`, where the
     // placeholder index simply has no entry.
     if state.view_total > state.articles.len() as i64 {
-        let at = state.articles.len() as i64;
-        list.insert_item(at, &t("Load more items (Enter)"), None);
+        cells.push(load_more_row());
     }
+    list_replace_rows(state, list, cells);
     focus_first_row_if_unvisited(list);
 }
 
@@ -4831,7 +4903,7 @@ fn main() {
         msaa_names::set_name(&tree, &t("Feeds and categories"));
         let right = Panel::builder(&splitter).build();
         let list = ListCtrl::builder(&right)
-            .with_style(ListCtrlStyle::Report)
+            .with_style(ListCtrlStyle::Report | ListCtrlStyle::Virtual)
             .build();
         let reader = TextCtrl::builder(&right)
             .with_style(TextCtrlStyle::MultiLine | TextCtrlStyle::ReadOnly | TextCtrlStyle::Rich2)
@@ -4984,6 +5056,7 @@ fn main() {
             collapsed_cats: std::collections::HashSet::new(),
             cols_sig: String::new(),
             refill_pending: false,
+            list_rows: ListRows::default(),
             shown_view: None,
             view_places: std::collections::HashMap::new(),
             menu_label_bases: std::collections::HashMap::new(),
@@ -5001,6 +5074,7 @@ fn main() {
             tree_struct_sig: String::new(),
             tree_counts_sig: String::new(),
         }));
+        attach_list_rows(&list, &state.borrow().list_rows);
 
         // A staged restore (Python backup.py semantics) applies
         // before the database opens; the replaced files are kept
@@ -11430,23 +11504,23 @@ fn main() {
                                 st.row_annotations.media_for(a),
                             )
                         };
-                        if list.get_item_text(idx as i64, 0) != title {
+                        if list_cell(&st, idx, 0) != title {
                             if title_write_deferred(st.selected_article, idx) {
                                 // Python defers rewriting the
                                 // selected row's title: NVDA
                                 // would re-read the whole row.
                                 st.deferred_title_row = Some(idx);
                             } else {
-                                list.set_item_text_by_column(idx as i64, 0, &title);
+                                list_set_cell(&st, &list, idx, 0, &title);
                                 if st.deferred_title_row == Some(idx) {
                                     st.deferred_title_row = None;
                                 }
                             }
                         }
                         if let Some(mcol) = st.media_column
-                            && list.get_item_text(idx as i64, mcol as i32) != media
+                            && list_cell(&st, idx, mcol) != media
                         {
-                            list.set_item_text_by_column(idx as i64, mcol as i32, &media);
+                            list_set_cell(&st, &list, idx, mcol, &media);
                         }
                     }
                 }
@@ -12419,7 +12493,7 @@ fn main() {
                                 {
                                     let media =
                                         st.row_annotations.media_for(&st.articles[idx]);
-                                    list.set_item_text_by_column(idx as i64, mcol as i32, &media);
+                                    list_set_cell(&st, &list, idx, mcol, &media);
                                 }
                                 frame_tick.set_status_text("Audio detected and added", 0);
                                 announce("general", "Audio detected and added");
@@ -13847,7 +13921,7 @@ mod ui_parity_tests {
             "AudioDetected handler refills the list again"
         );
         assert!(
-            window.contains("set_item_text_by_column"),
+            window.contains("list_set_cell"),
             "AudioDetected handler no longer updates the row in place"
         );
     }
@@ -14366,6 +14440,7 @@ mod ui_parity_tests {
                 collapsed_cats: std::collections::HashSet::new(),
                 cols_sig: String::new(),
                 refill_pending: false,
+                list_rows: ListRows::default(),
                 shown_view: None,
                 view_places: std::collections::HashMap::new(),
                 menu_label_bases: std::collections::HashMap::new(),
