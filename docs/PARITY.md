@@ -9316,7 +9316,7 @@ Measured after (same hidden run): refill total 50-82 ms per category (was 216-37
 
 Ship (VERIFIED by direct reads): commits 2ce0873 + bd8547c, tag v0.1.130, GitHub Release run 46587536597 success (Package xcode-27, windows-latest, ubuntu-latest, Publish). Forgejo release v0.1.130 draft=false, exactly the 7 contract assets, /releases/latest = v0.1.130; `cargo xtask update-check 0.1.129` offers v0.1.130 and the download verifies.
 
-## Tray unread split froze the UI every ~2 s — unreleased (2026-12-01)
+## Tray unread split froze the UI every ~2 s — v0.1.131 (2026-12-01, VERIFIED)
 
 Report (NVDA debug log): after v0.1.130, fast tree arrowing still froze NVDA from time to time. The log has watchdog "Potential freeze" lines at 48.9 s, 51.4 s and 53.9 s, each recovering after 1.0 s, so the freezes were exactly 2.5 s apart.
 
@@ -9329,3 +9329,5 @@ Measured after (same probe): longest UI stall 88 ms (was 591 ms), with no stall 
 Test: `unread_split_counts_articles_and_podcasts` (articles_slice) now pins the plan to `COVERING INDEX idx_articles_unread_media` (fails without the index) and counts an empty-string media URL as an article. Gate: fmt, clippy --workspace --all-targets -D warnings 0, cargo test --workspace 1093 passed / 0 failed.
 
 Not changed: each tree move still refills on the next 150 ms tick (15-92 ms), because the owner's key interval (~170 ms) is longer than the tick. A settle delay would skip the nodes passed through.
+
+Ship (VERIFIED by direct reads): commits 5bf1dea + 301df7c, tag v0.1.131, GitHub Release run 46704513287 success on attempt 2 (attempt 1 was cancelled after the Linux leg spent 30 min in apt on a crawling us-west-2 EC2 Ubuntu mirror; attempt 2 got through it). Package xcode-27, windows-latest, ubuntu-latest and Publish all succeeded. Forgejo release v0.1.131 is draft=false with exactly the 7 contract assets, and /releases/latest = v0.1.131. `cargo xtask update-check 0.1.130` offers v0.1.131 and the download verifies. Owner acceptance check: arrow fast up and down the top-level tree for 10 s with NVDA; there should be no watchdog "Potential freeze" lines in the NVDA log.
