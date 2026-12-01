@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.130
+
+- Moving through the feeds tree is now immediate on large libraries. After 0.1.129 sped up loading, filling the article list itself still took up to half a second per category, because every cell of every row was added one at a time and the screen reader had to follow each one. The article list now supplies its rows only when they are shown, so switching categories fills the list in a few hundredths of a second and the screen reader no longer stalls.
+
 ## 0.1.129
 
 - Arrowing through the feeds tree, moving through the article list, and switching back to BlindRSS with Alt+Tab no longer lag or freeze the screen reader on large libraries. Every category, the All Articles view and Favorites loaded by sorting the whole article store on each move, which took up to several seconds with tens of thousands of articles; they now load straight from a new database index in a few hundredths of a second. The app also no longer stops responding for a few seconds right after it starts, so the window is announced as soon as it opens. The first start after updating builds the index once, which takes about a second on a large library.
