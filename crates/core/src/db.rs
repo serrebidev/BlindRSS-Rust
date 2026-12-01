@@ -242,6 +242,17 @@ CREATE INDEX IF NOT EXISTS idx_chapters_article_id_start
 
 /// Columns Python added to existing tables by migration; older
 /// databases get them on open.
+/// The article views' order key plus every column their WHERE
+/// tests, so views page in index order and count from the index
+/// alone. Without it each view sorted the whole table, and every
+/// filter column sits after `content` in the row, so a row read
+/// walked the body's overflow pages: on a 56k-article (1.6 GB)
+/// Miniflux cache a category page took 1.5 s and a count 160 ms,
+/// up to 4 s cold, all on the UI thread (lag report, 2026-11-30).
+/// The expression must match `view_order`'s default exactly.
+const VIEW_ORDER_INDEX: &str = "CREATE INDEX IF NOT EXISTS idx_articles_view_order ON articles \
+     (COALESCE(date, ''), id, feed_id, category_override, is_read, is_favorite);";
+
 const MIGRATION_COLUMNS: [(&str, &str, &str); 13] = [
     ("feeds", "last_error", "TEXT"),
     ("feeds", "last_error_at", "REAL"),
@@ -621,6 +632,9 @@ impl Db {
                     .execute_batch(&format!("ALTER TABLE {table} ADD COLUMN {column} {decl}"))?;
             }
         }
+        // After the column loop: older databases only gain
+        // category_override there.
+        self.conn.execute_batch(VIEW_ORDER_INDEX)?;
         Ok(())
     }
 
@@ -1026,6 +1040,17 @@ impl Db {
         limit: usize,
         offset: usize,
     ) -> rusqlite::Result<Vec<Article>> {
+        let (sql, values) = self.view_page_sql(query)?;
+        let mut stmt = self.conn.prepare(&sql)?;
+        let mut params: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as _).collect();
+        let (limit_i, offset_i) = (limit as i64, offset as i64);
+        params.push(&limit_i);
+        params.push(&offset_i);
+        let rows = stmt.query_map(params.as_slice(), article_row)?;
+        rows.collect()
+    }
+
+    fn view_page_sql(&self, query: &ArticleQuery) -> rusqlite::Result<(String, Vec<String>)> {
         let (where_sql, values) = self.view_where(query)?;
         let order = view_order(query);
         let sql = format!(
@@ -1034,12 +1059,20 @@ impl Db {
              FROM articles a LEFT JOIN feeds f ON f.id = a.feed_id \
              WHERE {where_sql} ORDER BY {order} LIMIT ? OFFSET ?"
         );
-        let mut stmt = self.conn.prepare(&sql)?;
+        Ok((sql, values))
+    }
+
+    /// SQLite's plan for `articles_view_page` (one detail line per
+    /// step), so tests can pin that views page in index order.
+    #[doc(hidden)]
+    pub fn articles_view_page_plan(&self, query: &ArticleQuery) -> rusqlite::Result<Vec<String>> {
+        let (sql, values) = self.view_page_sql(query)?;
+        let mut stmt = self.conn.prepare(&format!("EXPLAIN QUERY PLAN {sql}"))?;
         let mut params: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as _).collect();
-        let (limit_i, offset_i) = (limit as i64, offset as i64);
-        params.push(&limit_i);
-        params.push(&offset_i);
-        let rows = stmt.query_map(params.as_slice(), article_row)?;
+        let (limit, offset) = (400i64, 0i64);
+        params.push(&limit);
+        params.push(&offset);
+        let rows = stmt.query_map(params.as_slice(), |r| r.get::<_, String>(3))?;
         rows.collect()
     }
 
@@ -1112,9 +1145,12 @@ impl Db {
                 }
             }
         }
+        // Unary `+` keeps the planner off idx_articles_is_read: with
+        // most rows unread it fetched them all and sorted (1.5 s on a
+        // 56k cache) instead of paging idx_articles_view_order.
         match query.read_filter {
-            1 => clauses.push("a.is_read = 0".to_string()),
-            2 => clauses.push("a.is_read = 1".to_string()),
+            1 => clauses.push("+a.is_read = 0".to_string()),
+            2 => clauses.push("+a.is_read = 1".to_string()),
             _ => {}
         }
         match query.media_filter {

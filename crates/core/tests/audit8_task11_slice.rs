@@ -550,3 +550,47 @@ fn mark_view_read_honours_each_scope() {
     assert_eq!(unread(&db), 0);
     std::fs::remove_file(&path).ok();
 }
+
+/// Lag report (2026-11-30): every view sorted the whole table and
+/// read filter columns stored after `content`, so a category page
+/// on a 1.6 GB cache took 1.5 s on the UI thread. The default
+/// views (date order, any scope or read/favorite filter) must page
+/// straight off `idx_articles_view_order` with no sort step.
+#[test]
+fn default_views_page_in_index_order_without_sorting() {
+    let (db, path) = scratch("view_order_index");
+    let mut sql = feed_sql("f1", "Feed", "Tech news");
+    for i in 0..50 {
+        sql.push_str(&article_sql(
+            &format!("a{i}"),
+            "f1",
+            "t",
+            &format!("2026-11-{:02}T00:00:00", 1 + i % 28),
+            i % 2 == 0,
+            false,
+            None,
+            "body",
+            "",
+            "",
+            "https://example.com/x",
+        ));
+    }
+    seed(&path, &sql);
+    for (scope, read_filter) in [
+        (ViewScope::All, 0),
+        (ViewScope::Category("Tech news".into()), 0),
+        (ViewScope::Category("Tech news".into()), 1),
+        (ViewScope::Favorites, 0),
+    ] {
+        let mut q = query(scope);
+        q.read_filter = read_filter;
+        for ascending in [false, true] {
+            q.ascending = ascending;
+            let plan = db.articles_view_page_plan(&q).unwrap().join(" | ");
+            assert!(plan.contains("idx_articles_view_order"), "{q:?}: {plan}");
+            assert!(!plan.contains("TEMP B-TREE FOR ORDER BY"), "{q:?}: {plan}");
+        }
+    }
+    drop(db);
+    let _ = std::fs::remove_file(&path);
+}
