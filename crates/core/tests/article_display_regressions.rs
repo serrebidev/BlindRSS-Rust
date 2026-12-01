@@ -238,3 +238,34 @@ fn android_authority_credits_and_google_promo_are_dropped() {
     assert!(out.contains("<p>Fitness trackers are having a moment.</p>"));
     assert!(out.contains("<p>Amazfit makes cheap watches.</p>"));
 }
+
+/// Windows Latest report (2026-11-30): WordPress `[video]` shortcodes
+/// put a bare `<a href=x.mp4>x.mp4</a>` fallback inside `<video>`, and
+/// the feed body (which wins the full-text view when it is longer) read
+/// it as a URL line mid-article.
+#[test]
+fn wordpress_video_fallback_link_is_not_read() {
+    let mp4 =
+        "https://www.windowslatest.com/wp-content/uploads/2026/09/Code-in-the-new-Copilot-app.mp4";
+    let html = format!(
+        "<p>Microsoft says the new app lets everyone build their own solutions.</p>\
+         <div style=\"width: 696px;\" class=\"wp-video\"><!--[if lt IE 9]><script>document.createElement('video');</script><![endif]-->\n\
+         <video class=\"wp-video-shortcode\" id=\"video-97917-2\" preload=\"metadata\" controls=\"controls\">\
+         <source type=\"video/mp4\" src=\"{mp4}?_=2\" /><a href=\"{mp4}\">{mp4}</a></video></div>\n\
+         <p>Being able to read and write individual lines of code, that era is behind us.</p>\
+         <audio controls><source src=\"https://example.com/a.mp3\"><a href=\"https://example.com/a.mp3\">https://example.com/a.mp3</a></audio>\
+         <p>Closing paragraph.</p>"
+    );
+    let text = blindrss_core::extract::html_to_text(&html);
+    assert!(!text.contains(".mp4"), "{text}");
+    assert!(!text.contains(".mp3"), "{text}");
+    assert!(text.contains("build their own solutions."), "{text}");
+    assert!(text.contains("that era is behind us."), "{text}");
+    assert!(text.contains("Closing paragraph."), "{text}");
+
+    // An unclosed <video> must not swallow the rest of the article.
+    let broken = blindrss_core::extract::html_to_text(
+        "<p>Before.</p><video src=\"x.mp4\"><p>After the video.</p>",
+    );
+    assert!(broken.contains("After the video."), "{broken}");
+}

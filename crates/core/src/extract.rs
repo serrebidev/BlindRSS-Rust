@@ -1962,6 +1962,13 @@ fn html_to_text_raw(html: &str, keep_alt: bool) -> String {
                 // drop_figcaptions): the feed-display path never saw
                 // the raw-page strip, so skip the subtree here too.
                 "figcaption" => skipping = Some("</figcaption"),
+                // <video>/<audio> inner content is the fallback for
+                // browsers without media support: WordPress puts a bare
+                // `<a href=x.mp4>x.mp4</a>` there, read mid-article as a
+                // URL line (Windows Latest report, 2026-11-30).
+                // Guarded: an unclosed tag must not swallow the article.
+                "video" if lower[i + end..].contains("</video") => skipping = Some("</video"),
+                "audio" if lower[i + end..].contains("</audio") => skipping = Some("</audio"),
                 "img" if keep_alt => {
                     let tag_full = &html[i..=i + end];
                     let alt = attr_value(tag_full, "alt")
