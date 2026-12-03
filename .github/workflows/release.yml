@@ -52,7 +52,7 @@ jobs:
         run: |
           apt-get update
           DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            git ca-certificates curl unzip build-essential file patchelf zstd \
+            git ca-certificates curl unzip build-essential file patchelf zstd libssl-dev \
             libclang-dev clang pkg-config libgtk-3-dev libpng-dev libjpeg-dev \
             libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev libexpat1-dev libtiff-dev \
             libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
