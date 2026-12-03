@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.132
+
+- The Linux package now runs on Debian 13, Fedora 45 and newer distributions. It is built on Debian 13 and needs glibc 2.41 or newer; the previous package needed glibc 2.43 and did not start on Debian 13. It no longer links Ubuntu's JPEG, TIFF and GStreamer player libraries, which other distributions name differently or do not install. The bundled player engine and the bundled ffmpeg and ffprobe now carry the codec libraries they need, in a `lib` folder beside them, so playback and downloads no longer depend on which ffmpeg version the system has.
+
 ## 0.1.131
 
 - Arrowing through the feeds tree no longer freezes the screen reader every couple of seconds on large libraries. Every two seconds the app counted unread articles and podcasts for the tray tooltip, and that count read through every unread article, which took about half a second with tens of thousands of them; any key pressed then waited. The count now comes straight from a new database index in a few thousandths of a second. The first start after updating builds the index once, which takes under a second on a large library.

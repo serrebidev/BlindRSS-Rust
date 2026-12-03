@@ -30,12 +30,39 @@ jobs:
   package:
     name: Package (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    # Linux builds in Debian 13: glibc 2.41 and Debian's ffmpeg for the
+    # bundled libVLC and tools, so the package runs on Debian 13, Fedora 45
+    # and anything newer. Windows and macOS run on the host (no container).
+    container: ${{ matrix.os == 'ubuntu-latest' && 'debian:13' || '' }}
     timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
         os: [windows-latest, ubuntu-latest, xcode-27]
     steps:
+      # Before checkout: the Debian container has no git, and without it
+      # actions/checkout downloads a tarball with no .git.
+      # No libgstreamer-plugins-bad1.0-dev: without gstreamer-player-1.0
+      # wx builds its plain GStreamer media backend, so the package does not
+      # need libgstplayer (build.rs links it only when present). libjpeg-dev
+      # and libtiff-dev stay: wxdragon-sys names them on the link line, and
+      # --as-needed drops them from the binary.
+      - name: Install build dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            git ca-certificates curl unzip build-essential file patchelf zstd \
+            libclang-dev clang pkg-config libgtk-3-dev libpng-dev libjpeg-dev \
+            libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev libexpat1-dev libtiff-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+            libwebkit2gtk-4.1-dev libsecret-1-dev libnotify-dev libsdl2-dev \
+            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x \
+            libvlc5 libvlc-bin libvlccore9 vlc-plugin-base vlc-plugin-video-output \
+            vlc-plugin-access-extra vlc-plugin-notify vlc-plugin-samba \
+            vlc-plugin-video-splitter vlc-plugin-visualization ffmpeg cmake ninja-build gettext
+          ! pkg-config --exists gstreamer-player-1.0
+
       - uses: actions/checkout@v7.0.1
         with:
           ref: ${{ inputs.release_tag || github.ref }}
@@ -46,7 +73,7 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2.9.3
         with:
-          key: ${{ matrix.os }}-release
+          key: ${{ matrix.os }}-release${{ matrix.os == 'ubuntu-latest' && '-debian13' || '' }}
 
       # The wx cmake tree (and the WebView2 SDK config downloads into
       # it) does not survive the rust-cache round-trip, so the link
@@ -67,27 +94,6 @@ jobs:
           mkdir -p webview2-lib/x64
           curl -fL -o webview2.nupkg https://www.nuget.org/api/v2/package/Microsoft.Web.WebView2/1.0.4370.26
           unzip -o -j webview2.nupkg 'build/native/x64/WebView2LoaderStatic.lib' -d webview2-lib/x64
-
-      - name: Install wxWidgets build dependencies
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            libclang-dev pkg-config libgtk-3-dev libpng-dev libjpeg-dev \
-            libgl1-mesa-dev libglu1-mesa-dev libxkbcommon-dev libexpat1-dev libtiff-dev \
-            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-            libgstreamer-plugins-bad1.0-dev libwebkit2gtk-4.1-dev \
-            libsecret-1-dev libnotify-dev libsdl2-dev \
-            gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-x \
-            libvlc5 libvlc-bin libvlccore9 vlc-plugin-base vlc-plugin-video-output \
-            vlc-plugin-access-extra vlc-plugin-notify vlc-plugin-samba \
-            vlc-plugin-video-splitter vlc-plugin-visualization ffmpeg cmake ninja-build
-
-      # Same patois/gettext requirement as ci.yml: without
-      # msgfmt the release binary ships no translations.
-      - name: Install gettext (patois catalog compilation)
-        if: runner.os == 'Linux'
-        run: sudo apt-get install -y gettext
 
       - name: Install gettext (patois catalog compilation, Windows)
         if: runner.os == 'Windows'
@@ -227,6 +233,22 @@ jobs:
           chmod +x dist/BlindRSS/bin/* 2>/dev/null || true
           ls -la dist/BlindRSS/bin/
 
+      # libVLC's plugins and the copied ffmpeg/ffprobe need Debian's
+      # ffmpeg and codec libraries, which other distributions ship under
+      # other sonames: bundle them in lib/ (tools/linux/bundle-deps.sh says
+      # what stays with the host).
+      - name: Bundle shared libraries (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash tools/linux/bundle-deps.sh dist/BlindRSS lib \
+            dist/BlindRSS/vlc/lib dist/BlindRSS/vlc/plugins \
+            dist/BlindRSS/bin/ffmpeg dist/BlindRSS/bin/ffprobe
+          if readelf -d dist/BlindRSS/blindrss | grep -E 'lib(gstplayer|jpeg|tiff)'; then
+            echo "blindrss links a library that is not on every distribution" >&2
+            exit 1
+          fi
+
       # Packaged smoke (Task 23): the staged binary must find
       # and run its bundled tools and pass the extraction check
       # with a minimal PATH — proving the shipped layout, not
@@ -291,9 +313,48 @@ jobs:
             dist/BlindRSS.dmg
             dist/BlindRSS.dmg.minisig
 
+  # The Linux package on the distributions it promises: every ELF file
+  # resolves, and the packaged runtime self-test passes.
+  linux-smoke:
+    name: Linux smoke (${{ matrix.image }})
+    needs: package
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [debian:13, fedora:45]
+    steps:
+      - name: Install a desktop runtime
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+              git ca-certificates libgtk-3-0t64 libwebkit2gtk-4.1-0 libnotify4 libsdl2-2.0-0 \
+              libgstreamer-plugins-base1.0-0 libgnutls30t64 libgl1 libegl1 libasound2t64 \
+              libpulse0 libxtst6 libsm6 libsecret-1-0 xvfb xauth
+          else
+            dnf -y install git gtk3 webkit2gtk4.1 libnotify sdl2-compat gstreamer1-plugins-base \
+              gnutls mesa-libGL mesa-libEGL alsa-lib pulseaudio-libs libXtst libSM libsecret \
+              findutils xorg-x11-server-Xvfb xorg-x11-xauth util-linux
+          fi
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: BlindRSS-${{ env.TAG }}-Linux
+      - name: Every ELF file resolves
+        run: |
+          mkdir pkg
+          tar -xzf BlindRSS.tar.gz -C pkg
+          bash tools/linux/check-elves.sh pkg
+      - name: Packaged runtime self-test
+        run: env -i PATH=/usr/bin:/bin HOME="$(mktemp -d)" ./pkg/blindrss --blindrss-runtime-self-test
+
   publish:
     name: Publish release
-    needs: package
+    needs: [package, linux-smoke]
     runs-on: ubuntu-latest
     permissions:
       actions: read

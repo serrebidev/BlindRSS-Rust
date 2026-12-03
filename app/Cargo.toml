@@ -1,6 +1,6 @@
 [package]
 name = "blindrss"
-version = "0.1.131"
+version = "0.1.132"
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
@@ -25,7 +25,10 @@ libloading = "0.8.9"
 # there). Release wx builds compile those checks out, as
 # wxPython ships. Every other default is re-enabled
 # explicitly below, so the ONLY build change is the asserts.
-wxdragon = { version = "0.9.25", default-features = false, features = ["media-ctrl", "richtext", "stc", "webview", "wx-printing", "wx-tiff", "wx-jpeg", "wx-tango-icons", "wx-extra-image-formats", "wx-regex", "appindicator"] }
+# No wx-tiff or wx-jpeg: the app decodes neither through wx, and on Linux
+# they link the build machine's libtiff and libjpeg, whose sonames differ
+# between Debian, Fedora and Ubuntu, so the package would not start elsewhere.
+wxdragon = { version = "0.9.25", default-features = false, features = ["media-ctrl", "richtext", "stc", "webview", "wx-printing", "wx-tango-icons", "wx-extra-image-formats", "wx-regex", "appindicator"] }
 ship-shape = "0.6"
 # Gettext via patois (Brandon's order, 2026-11-07): catalogs
 # live in po/, compile at build time, and embed in the binary

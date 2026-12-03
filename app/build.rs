@@ -32,11 +32,18 @@ fn main() {
     // tools on PATH this warns and builds without translations
     // (patois-build's contract); CI installs them.
     patois_build::compile_translations("po", "locale");
-    // wxdragon-sys 0.9.24 link gap (Linux, media-ctrl feature): the wx
-    // GStreamer media backend calls gst_player_* but the sys crate does
-    // not emit the gstplayer link. Windows/macOS backends don't need it.
-    // Remove this when the sys crate links gstreamer-player-1.0 itself.
-    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux") {
+    // wxdragon-sys 0.9.24 link gap (Linux, media-ctrl feature): when the
+    // build machine has gstreamer-player-1.0, wx's GStreamer media backend
+    // calls gst_player_* but the sys crate does not emit the gstplayer
+    // link. The release container leaves that module out, so wx builds its
+    // plain GStreamer backend and the package needs no libgstplayer, which
+    // most Fedora installs lack. Windows/macOS backends don't need it.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("linux")
+        && std::process::Command::new("pkg-config")
+            .args(["--exists", "gstreamer-player-1.0"])
+            .status()
+            .is_ok_and(|s| s.success())
+    {
         println!("cargo:rustc-link-lib=gstplayer-1.0");
     }
     // wxWidgets debug symbols exceed the default MSVC PDB page limit.
