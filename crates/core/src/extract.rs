@@ -56,7 +56,13 @@ impl EmptyExtractions {
 static EMPTY_EXTRACTIONS: OnceLock<Mutex<EmptyExtractions>> = OnceLock::new();
 
 /// Block markers, ported in full from Python
-/// `core/article_extractor.py::_BOT_INTERSTITIAL_MARKERS`.
+/// `core/article_extractor.py::_BOT_INTERSTITIAL_MARKERS`, plus
+/// the AWS WAF CAPTCHA markers (Ars Technica on a flagged
+/// client, 2026-12-04): its puzzle page says "Let's confirm you
+/// are human" and carries the awswaf captcha container, neither
+/// of which the Python list knows. The silent challenge.js bot
+/// script a normal Ars page embeds in its head is deliberately
+/// NOT a marker: it ships on the real article too.
 const GATE_MARKERS: &[&str] = &[
     "attention required! | cloudflare",
     "checking your browser before accessing",
@@ -70,6 +76,12 @@ const GATE_MARKERS: &[&str] = &[
     "let us know you're not a robot",
     "please verify you are a human",
     "verify you are human",
+    "confirm you are human",
+    "awswaf-captcha",
+    "captcha-container",
+    // The silent Challenge interstitial defines window.gokuProps
+    // for its challenge script; a real page never does.
+    "gokuprops",
     "press & hold to confirm you",
     "please make sure your browser supports javascript and cookies",
     "block reference id",
@@ -4914,7 +4926,13 @@ fn process_fetched_page(
 /// HTTP status codes Python's `_fetch_page` treats as a
 /// gate (`_GATE_STATUS_CODES`): 401 is deliberately absent
 /// — a genuine credential prompt a browser cannot satisfy.
-const GATE_STATUS_CODES: &[u16] = &[402, 403, 429, 451, 503];
+/// The port adds the two AWS WAF action statuses (Ars
+/// Technica, 2026-12-04): the silent Challenge action answers
+/// 202 with a JavaScript interstitial and the CAPTCHA action
+/// answers 405 with its "Let's confirm you are human" puzzle;
+/// neither body is an article, and both must unlock the
+/// gate-only fallback stages (reader proxies, browser).
+const GATE_STATUS_CODES: &[u16] = &[202, 402, 403, 405, 429, 451, 503];
 
 /// Fetch a page and extract its full text, running Python's
 /// fallback chain when the direct fetch is gated or empty.
@@ -5114,7 +5132,7 @@ pub fn fetch_full_text_opts(
     match &direct {
         Ok((status, html)) => {
             first_html = Some(html.clone());
-            if (200..400).contains(status) {
+            if (200..400).contains(status) && !GATE_STATUS_CODES.contains(status) {
                 match process_fetched_page(
                     html,
                     url,
@@ -5125,7 +5143,12 @@ pub fn fetch_full_text_opts(
                 ) {
                     Ok(win) => return (win, first_html),
                     Err(outcome) => {
-                        gate_seen = matches!(outcome, ExtractOutcome::Gate { .. });
+                        // A 2xx gate page the extractor only
+                        // calls Empty (a script-only WAF
+                        // interstitial extracts to nothing) still
+                        // unlocks the gate-only fallbacks.
+                        gate_seen =
+                            matches!(outcome, ExtractOutcome::Gate { .. }) || looks_gated(html);
                         direct_outcome = Some(outcome);
                     }
                 }

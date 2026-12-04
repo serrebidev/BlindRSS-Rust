@@ -157,7 +157,8 @@ const NAME_RESOLUTION_MARKERS: &[&str] = &[
 /// to the caller.)
 pub fn refresh_error_qualifies(error_text: &str) -> bool {
     if let Some(status) = fetch_error_status(error_text) {
-        return matches!(status, 401 | 403 | 429 | 503) || status >= 520;
+        // 405 is the AWS WAF CAPTCHA action (Ars Technica).
+        return matches!(status, 401 | 403 | 405 | 429 | 503) || status >= 520;
     }
     let text = error_text.to_lowercase();
     if text.contains("timeout") || text.contains("timed out") {
@@ -185,7 +186,10 @@ pub fn response_looks_cloudflare_challenge(cf_mitigated: Option<&str>, body: &st
 /// status, a Cloudflare challenge shape, or a challenge
 /// page body.
 pub fn refresh_response_qualifies(status: u16, cf_mitigated: Option<&str>, body: &str) -> bool {
-    matches!(status, 401 | 403 | 429 | 503)
+    // 202 (AWS WAF silent Challenge) and 405 (AWS WAF CAPTCHA)
+    // qualify like the Cloudflare statuses: the browser is the
+    // stage that can run the challenge script (Ars Technica).
+    matches!(status, 202 | 401 | 403 | 405 | 429 | 503)
         || status >= 520
         || response_looks_cloudflare_challenge(cf_mitigated, body)
         || is_challenge_page(body)
@@ -288,6 +292,14 @@ pub fn is_challenge_page(source: &str) -> bool {
         "cf-chl-",
         "performing security verification",
         "verify you are human",
+        // AWS WAF CAPTCHA (Ars Technica): the puzzle page, not
+        // the silent challenge.js script a real page embeds.
+        "confirm you are human",
+        "awswaf-captcha",
+        "captcha-container",
+        // Silent Challenge interstitial (window.gokuProps): keep
+        // polling while its script runs and reloads the page.
+        "gokuprops",
     ]
     .iter()
     .any(|marker| text.contains(marker))

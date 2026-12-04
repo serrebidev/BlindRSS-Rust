@@ -31,6 +31,9 @@ pub fn is_clearance_cookie_name(name: &str) -> bool {
     const WANT: &[&str] = &[
         "cf_clearance",
         "__cf_bm",
+        // AWS WAF token won by passing its challenge (Ars
+        // Technica); reusing it skips the challenge on refetch.
+        "aws-waf-token",
         "datadome",
         "reese84",
         "incap_ses",

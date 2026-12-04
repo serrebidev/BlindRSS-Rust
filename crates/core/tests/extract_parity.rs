@@ -31,6 +31,62 @@ fn paywall_stub_is_rejected() {
 }
 
 #[test]
+fn aws_waf_captcha_page_is_a_gate_not_an_article() {
+    // Ars Technica on a flagged client: AWS WAF CAPTCHA action
+    // serves "Let's confirm you are human" with the awswaf captcha
+    // container instead of the article. It must be a Gate so the
+    // fallback chain (impersonation, reader proxies, browser)
+    // runs, never a short Article the reader presents as the story.
+    let html = "<html><head><title>Human Verification</title></head><body>\
+        <div id=\"captcha-container\"></div>\
+        <h1>Let's confirm you are human</h1>\
+        <p>Choose all the hats</p>\
+        <script src=\"https://8eb60cfff851.us-east-2.sdk.awswaf.com/8eb60cfff851/captcha.js\"></script>\
+        </body></html>";
+    match extract_article(
+        html,
+        "https://arstechnica.com/space/2026/12/rocket-report/",
+        None,
+    ) {
+        ExtractOutcome::Gate { .. } => {}
+        other => panic!("expected Gate for AWS WAF captcha, got {other:?}"),
+    }
+    // The silent Challenge interstitial: no visible text, only
+    // the window.gokuProps challenge loader.
+    let silent = "<html><head><title>Ars Technica</title>\
+        <script>window.gokuProps = {\"key\":\"fixture\"};</script>\
+        <script src=\"https://8eb60cfff851.us-east-2.sdk.awswaf.com/8eb60cfff851/challenge.js\"></script></head>\
+        <body></body></html>";
+    match extract_article(
+        silent,
+        "https://arstechnica.com/space/2026/12/rocket-report/",
+        None,
+    ) {
+        ExtractOutcome::Gate { .. } | ExtractOutcome::Empty => {}
+        other => panic!("expected rejection for WAF interstitial, got {other:?}"),
+    }
+}
+
+#[test]
+fn ars_page_with_waf_challenge_script_still_extracts() {
+    // The unflagged Ars page embeds the AWS WAF challenge.js bot
+    // script in its head alongside the full article. That script
+    // alone must not gate a real, long article.
+    let paras: String = (0..6).map(|_| format!("<p>{LONG_PARA}</p>")).collect();
+    let html = format!(
+        "<html><head><title>Rocket Report - Ars Technica</title>\
+         <script id=\"aws-waf-challenge-js\" src=\"https://8eb60cfff851.us-east-2.sdk.awswaf.com/8eb60cfff851/challenge.js\"></script></head>\
+         <body><article><div class=\"post-content\">{paras}</div></article></body></html>"
+    );
+    let (text, _) = article_text(extract_article(
+        &html,
+        "https://arstechnica.com/space/2026/12/rocket-report/",
+        None,
+    ));
+    assert!(text.contains("substantial paragraph"), "{text}");
+}
+
+#[test]
 fn paywall_stub_falls_back_to_feed_content() {
     let stub = "<html><body><article><p>Subscribe to continue reading this article.</p></article></body></html>";
     let feed = format!("Feed supplied body. {LONG_PARA} {LONG_PARA}");

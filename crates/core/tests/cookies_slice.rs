@@ -1,6 +1,16 @@
 //! Netscape jar + matching tests.
 
-use blindrss_core::cookies::{cookie_header_for, parse_netscape_jar};
+use blindrss_core::cookies::{cookie_header_for, is_clearance_cookie_name, parse_netscape_jar};
+
+#[test]
+fn aws_waf_token_is_a_harvestable_clearance_cookie() {
+    // A browser that passes Ars Technica's AWS WAF challenge earns
+    // an aws-waf-token cookie; harvesting it lets later direct
+    // fetches skip the challenge, like cf_clearance.
+    assert!(is_clearance_cookie_name("aws-waf-token"));
+    assert!(is_clearance_cookie_name("cf_clearance"));
+    assert!(!is_clearance_cookie_name("session"));
+}
 
 const JAR: &str = "# Netscape HTTP Cookie File\n\
 .example.com\tTRUE\t/\tFALSE\t2000000000\tsession\tabc\n\

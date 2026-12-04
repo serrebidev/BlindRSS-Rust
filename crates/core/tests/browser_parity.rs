@@ -40,6 +40,16 @@ fn browser_challenges_cannot_be_accepted_as_article_content() {
     assert!(!is_challenge_page(
         "<article>A published story about the day's news.</article>"
     ));
+    // AWS WAF CAPTCHA (Ars Technica on a flagged client): the
+    // "Let's confirm you are human" puzzle must not be accepted
+    // as the article, while a normal page that merely embeds the
+    // silent WAF challenge.js bot script must stay usable.
+    assert!(is_challenge_page(
+        "<html><body><div id=\"captcha-container\"></div><h1>Let's confirm you are human</h1></body></html>"
+    ));
+    assert!(!is_challenge_page(
+        "<html><head><script id=\"aws-waf-challenge-js\" src=\"https://sdk.awswaf.com/challenge.js\"></script></head><body><article>A published story.</article></body></html>"
+    ));
 }
 
 #[test]
@@ -196,6 +206,12 @@ fn refresh_qualification_matches_python() {
         "<rss version='2.0'><channel><title>Feed</title></channel></rss>"
     ));
     assert!(!refresh_response_qualifies(404, None, "missing"));
+    // AWS WAF actions: silent Challenge answers 202 and CAPTCHA
+    // answers 405; both qualify a feed/page for the browser stage,
+    // which is the one stage that can run the challenge script.
+    assert!(refresh_response_qualifies(202, None, ""));
+    assert!(refresh_response_qualifies(405, None, ""));
+    assert!(refresh_error_qualifies("fetch failed: http status: 405"));
 }
 
 #[cfg(unix)]

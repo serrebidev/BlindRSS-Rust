@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.135
+
+- Ars Technica articles load again when the site puts up its human check. Ars now answers some readers with an AWS check page (a silent browser check, or a "Let's confirm you are human" puzzle) instead of the article, and BlindRSS did not recognize that page: it could be shown as the article, and the backup ways of fetching the story were never tried. BlindRSS now recognizes the check, tries the story through its other fetch paths and its built-in browser, and keeps the check's pass cookie so later articles from the site load directly.
+
 ## 0.1.134
 
 - New Linux profiles save settings and feed data in the user configuration directory. This lets Miniflux and other settings save when the installation folder is read-only. If a settings save fails, BlindRSS reports the failure and keeps Settings open.
