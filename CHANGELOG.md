@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.133
+
+- Linux screen readers can read the feed tree. On Linux the tree was drawn by wxWidgets itself, so Orca and other screen readers saw an empty panel and said nothing as you arrowed through your feeds. It is now GTK's own tree view: each feed and category is read with its position, and categories say whether they are expanded or collapsed. Right and Left open and close a category and move between a category and its feeds, and typing a letter jumps to the next item starting with it, as on Windows. Windows and macOS are unchanged.
+
 ## 0.1.132
 
 - The Linux package now runs on Debian 13, Fedora 45 and newer distributions. It is built on Debian 13 and needs glibc 2.41 or newer; the previous package needed glibc 2.43 and did not start on Debian 13. It no longer links Ubuntu's JPEG, TIFF and GStreamer player libraries, which other distributions name differently or do not install. The bundled player engine and the bundled ffmpeg and ffprobe now carry the codec libraries they need, in a `lib` folder beside them, so playback and downloads no longer depend on which ffmpeg version the system has.

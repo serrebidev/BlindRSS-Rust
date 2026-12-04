@@ -11,6 +11,8 @@
 //! is a Stage 0/6 acceptance item); layout follows BlindFB's proven
 //! patterns: sizer-based, labelled controls, status bar announcements.
 
+#[cfg(target_os = "linux")]
+mod a11y_tree;
 mod article_window;
 mod casting;
 mod dialogs;
@@ -34,6 +36,9 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use wxdragon::event::webview_events::WebViewEvents;
 use wxdragon::event::window_events::WindowEvents;
 use wxdragon::prelude::*;
+// GTK screen readers cannot read wxTreeCtrl; see a11y_tree.
+#[cfg(target_os = "linux")]
+use crate::a11y_tree::{TreeCtrl, TreeItemId};
 use wxdragon::widgets::webview::{WebView, WebViewBackend, WebViewUserScriptInjectionTime};
 
 fn home_dir() -> PathBuf {
