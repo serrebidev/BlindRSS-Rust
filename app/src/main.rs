@@ -127,7 +127,7 @@ fn windows_installed_build() -> bool {
 /// builds always use user data; when config.json exists in both
 /// locations the newer one wins; a single existing config wins;
 /// otherwise the platform default (user data on installed Windows
-/// builds and macOS, the app folder elsewhere). Installed Windows
+/// builds, Linux and macOS, the app folder elsewhere). Installed Windows
 /// builds first seed the user location from a legacy app-folder
 /// config (Python's `_prepare_windows_installed_data`).
 fn data_dir() -> PathBuf {
@@ -136,7 +136,8 @@ fn data_dir() -> PathBuf {
     if windows_installed_build() {
         blindrss_core::config::copy_file_if_missing(&app_config, &user_config);
     }
-    let default_is_user = windows_installed_build() || cfg!(target_os = "macos");
+    let default_is_user =
+        windows_installed_build() || cfg!(any(target_os = "linux", target_os = "macos"));
     let resolved = blindrss_core::config::resolve_config_path(
         &user_config,
         &app_config,

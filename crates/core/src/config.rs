@@ -84,9 +84,7 @@ pub fn choose_config_path(
 
 /// Filesystem-backed [`choose_config_path`]: mtimes are read from
 /// the two candidate config files (a missing file counts as
-/// absent). `default_is_user` is the platform fresh-install
-/// default: true for installed Windows builds and macOS, false
-/// elsewhere (Python's `_default_config_location`).
+/// absent). `default_is_user` is the caller's fresh-install default.
 pub fn resolve_config_path(
     user_config: &Path,
     app_config: &Path,

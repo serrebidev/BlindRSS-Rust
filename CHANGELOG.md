@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.134
+
+- New Linux profiles save settings and feed data in the user configuration directory. This lets Miniflux and other settings save when the installation folder is read-only. If a settings save fails, BlindRSS reports the failure and keeps Settings open.
+
 ## 0.1.133
 
 - Linux screen readers can read the feed tree. On Linux the tree was drawn by wxWidgets itself, so Orca and other screen readers saw an empty panel and said nothing as you arrowed through your feeds. It is now GTK's own tree view: each feed and category is read with its position, and categories say whether they are expanded or collapsed. Right and Left open and close a category and move between a category and its feeds, and typing a letter jumps to the next item starting with it, as on Windows. Windows and macOS are unchanged.

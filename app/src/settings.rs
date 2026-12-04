@@ -2380,7 +2380,7 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
     let cfg_rc = std::rc::Rc::new(std::cell::RefCell::new(cfg));
     let startup_was = cfg_rc.borrow().get_bool("start_on_windows_login", false);
     let dialog_s = dialog;
-    let save_all: std::rc::Rc<dyn Fn()> = {
+    let save_all: std::rc::Rc<dyn Fn() -> bool> = {
         let cfg_s = cfg_rc.clone();
         let soundcards_s = soundcards_rc.clone();
         let path_s = cfg_path_buf.clone();
@@ -2828,7 +2828,14 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
                 "cache_full_text",
                 serde_json::json!(cache_full_text_cb.is_checked()),
             );
-            let _ = cfg.save(&save_path);
+            if let Err(e) = cfg.save(&save_path) {
+                let message = format!("Could not save settings to {}. {e}", save_path.display());
+                MessageDialog::builder(&dialog_s, &message, "Save Settings")
+                    .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
+                    .build()
+                    .show_modal();
+                return false;
+            }
             // Apply the OS registration when the login setting
             // changed (Python applies it on settings save and
             // reverts the stored key when registration fails).
@@ -2847,6 +2854,7 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
                 .build();
                 md.show_modal();
             }
+            true
         })
     };
     let frame_test = dialog;
@@ -3049,9 +3057,12 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
     }
     let dialog_save = dialog;
     let save_for_btn = save_all.clone();
-    save_btn.on_click(move |_| {
-        save_for_btn();
-        dialog_save.end_modal(5100);
+    save_btn.on_click(move |e| {
+        // Suppress wx's default affirmative-button close if the save fails.
+        e.event.skip(false);
+        if save_for_btn() {
+            dialog_save.end_modal(5100);
+        }
     });
     // Maintenance buttons: save, record the intent, close.
     for (btn, name) in [
@@ -3069,9 +3080,10 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
         let intent_m = intent.clone();
         let dialog_m = dialog;
         btn.on_click(move |_| {
-            save_m();
-            *intent_m.borrow_mut() = Some(name);
-            dialog_m.end_modal(5100);
+            if save_m() {
+                *intent_m.borrow_mut() = Some(name);
+                dialog_m.end_modal(5100);
+            }
         });
     }
     let dialog_cancel = dialog;
