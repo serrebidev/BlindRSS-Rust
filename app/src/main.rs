@@ -223,7 +223,13 @@ fn spawn_subscribe(tx: &std::sync::mpsc::Sender<RefreshMsg>, url: &str, category
         std::thread::spawn(move || {
             let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
             let provider = blindrss_core::provider::get_provider(&cfg, db_path());
-            let _ = tx.send(RefreshMsg::ProviderAction(provider.add_feed(&url)));
+            // The dialog's category files the server-side
+            // subscription too (Python's add_feed(url, category));
+            // "" is the Uncategorized identity.
+            let category = category.filter(|c| !c.trim().is_empty());
+            let _ = tx.send(RefreshMsg::ProviderAction(
+                provider.add_feed(&url, category.as_deref()),
+            ));
         });
         return;
     }

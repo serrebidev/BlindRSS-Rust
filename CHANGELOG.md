@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.136
+
+- Subscribing to a feed your Miniflux account already has no longer fails. Miniflux answers a second subscribe with an "already exists" error, and BlindRSS treated that as a failed subscription, so a feed whose first subscribe reached the server (for example https://anchor.fm/s/11ae68f00/podcast/rss) could never be added from the app afterwards. It now counts as subscribed, with the existing feed. A category chosen in Add Feed is also filed on the server now, instead of only locally.
+
 ## 0.1.135
 
 - Ars Technica articles load again when the site puts up its human check. Ars now answers some readers with an AWS check page (a silent browser check, or a "Let's confirm you are human" puzzle) instead of the article, and BlindRSS did not recognize that page: it could be shown as the article, and the backup ways of fetching the story were never tried. BlindRSS now recognizes the check, tries the story through its other fetch paths and its built-in browser, and keeps the check's pass cookie so later articles from the site load directly.

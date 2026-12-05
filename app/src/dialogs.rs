@@ -3398,7 +3398,7 @@ pub fn show_podcast_archive(
                 let cfg = Config::load(&crate::config_path()).unwrap_or_default();
                 let result = if blindrss_core::provider::active_name(&cfg) != "local" {
                     let provider = blindrss_core::provider::get_provider(&cfg, crate::db_path());
-                    provider.add_feed(&url).map(|_| None)
+                    provider.add_feed(&url, None).map(|_| None)
                 } else {
                     (|| -> Result<Option<String>, String> {
                         let (feed_url, _parsed) =

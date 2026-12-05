@@ -42,8 +42,9 @@ pub trait Provider {
     fn mark_read(&self, article: &Article, read: bool) -> Result<(), String>;
     /// Set an article's favorite state (cache + server).
     fn set_favorite(&self, article: &Article, favorite: bool) -> Result<(), String>;
-    /// Subscribe a feed URL. Returns a human summary.
-    fn add_feed(&self, url: &str) -> Result<String, String>;
+    /// Subscribe a feed URL under a category (None = the
+    /// provider's default). Returns a human summary.
+    fn add_feed(&self, url: &str, category: Option<&str>) -> Result<String, String>;
     /// Import an OPML file through this provider (Python
     /// `providers/base.py::import_opml` and its overrides):
     /// the local provider imports into its database directly;
@@ -143,12 +144,12 @@ impl Provider for LocalProvider {
             .set_favorite(&article.id, favorite)
             .map_err(|e| format!("{e}"))
     }
-    fn add_feed(&self, url: &str) -> Result<String, String> {
+    fn add_feed(&self, url: &str, category: Option<&str>) -> Result<String, String> {
         // Local subscribe goes through the one shared worker
         // subscribe path (resolve + row + first store, with
         // listing-source dispatch) — the same path Add Feed uses.
         let db = self.db()?;
-        let feed = crate::refresh::subscribe_url(&db, url, None, &self.delete_behavior, None)?;
+        let feed = crate::refresh::subscribe_url(&db, url, category, &self.delete_behavior, None)?;
         Ok(format!("Added {}", feed.title))
     }
     fn import_opml(&self, path: &Path, target_category: Option<&str>) -> Result<String, String> {
@@ -512,13 +513,22 @@ impl Provider for HostedProvider {
             .set_favorite(&article.id, favorite)
             .map_err(|e| format!("{e}"))
     }
-    fn add_feed(&self, url: &str) -> Result<String, String> {
+    fn add_feed(&self, url: &str, category: Option<&str>) -> Result<String, String> {
         match self.kind {
             HostedKind::GReader(_) => {
-                self.greader()?.subscribe_remote(url)?;
+                self.greader()?.subscribe_remote_in(url, category)?;
             }
             HostedKind::Miniflux => {
-                self.miniflux()?.create_feed_remote(url)?;
+                // The category-aware create (Python's Miniflux
+                // add_feed): it always sends a category_id, and
+                // an HTTP 400 for an already-subscribed URL
+                // counts as success with the existing feed's id.
+                // The bare create treated that 400 as a hard
+                // failure, so re-subscribing a feed the server
+                // already had — e.g. after a first attempt whose
+                // create landed but whose sync failed — could
+                // never succeed from the app.
+                self.miniflux()?.create_feed_remote_in(url, category)?;
             }
         }
         // Pull the new subscription into the cache right away.
