@@ -18,6 +18,10 @@ app/UI or depth missing, **missing** = not started.
 
 ## 1. Providers
 
+### Add Feed category placement
+
+Rust and Python now move existing local and Miniflux subscriptions when Add Feed names a category. The existing feed ID and episode history carry over. Rust tests cover the duplicate Miniflux response for Good Vibes and local resubscription without a network fetch.
+
 Provider interface: `providers/base.py::RSSProvider` — 54 methods.
 Implementations found in Python (7):
 

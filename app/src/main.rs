@@ -8772,7 +8772,7 @@ fn main() {
             }
             {
                 let st = state_add.borrow();
-                if st.feeds.iter().any(|f| f.url == url) {
+                if category.trim().is_empty() && st.feeds.iter().any(|f| f.url == url) {
                     frame_add.set_status_text("That feed is already subscribed", 0);
                     return;
                 }
@@ -11723,12 +11723,13 @@ fn main() {
                         }
                     }
                     Ok(RefreshMsg::Added(_url, Ok(feed), _add_category)) => {
-                        // The subscribe worker resolved, inserted
-                        // and stored the feed (Audit 8 F01/D22);
-                        // the drain only takes the new row in.
                         let mut st = state_tick.borrow_mut();
                         let title = feed.title.clone();
-                        st.feeds.push(feed);
+                        if let Some(current) = st.feeds.iter_mut().find(|f| f.id == feed.id) {
+                            *current = feed;
+                        } else {
+                            st.feeds.push(feed);
+                        }
                         rebuild_tree(&mut st, &tree);
                         refill_articles(&mut st, &list);
                         frame_tick.set_status_text(&format!("Added {title}"), 0);
@@ -12135,7 +12136,8 @@ fn main() {
                                         if !url.is_empty() {
                                             let duplicate = {
                                                 let st = state_tick.borrow();
-                                                st.feeds.iter().any(|f| f.url == url)
+                                                category.trim().is_empty()
+                                                    && st.feeds.iter().any(|f| f.url == url)
                                             };
                                             if duplicate {
                                                 frame_tick.set_status_text(

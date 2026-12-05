@@ -1468,6 +1468,33 @@ impl Db {
         Ok(feed)
     }
 
+    pub(crate) fn subscribe_feed(
+        &self,
+        url: &str,
+        title: Option<&str>,
+        category: Option<&str>,
+    ) -> rusqlite::Result<Option<Feed>> {
+        let tx = rusqlite::Transaction::new_unchecked(
+            &self.conn,
+            rusqlite::TransactionBehavior::Immediate,
+        )?;
+        let feed = if let Some(mut feed) = self.feeds()?.into_iter().find(|f| f.url == url) {
+            if let Some(category) = category
+                && feed.category.as_deref() != Some(category)
+            {
+                self.set_feed_category(&feed.id, Some(category))?;
+                feed.category = Some(category.to_string());
+            }
+            Some(feed)
+        } else {
+            title
+                .map(|title| self.add_feed(url, title, category))
+                .transpose()?
+        };
+        tx.commit()?;
+        Ok(feed)
+    }
+
     /// Insert a feed with a caller-chosen id if missing (hosted
     /// providers key feeds by their remote stream/entry ids).
     pub fn insert_feed_if_missing(&self, feed: &Feed) -> rusqlite::Result<()> {

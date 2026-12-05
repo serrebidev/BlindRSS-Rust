@@ -538,3 +538,16 @@ fn subscribe_youtube_search_creates_the_row_for_refresh_dispatch() {
     drop(db);
     std::fs::remove_file(&path).ok();
 }
+#[test]
+fn resubscribing_moves_the_existing_local_feed_without_fetching() {
+    let db = Db::open_or_create(std::path::Path::new(":memory:")).unwrap();
+    let url = "https://anchor.fm/s/11ae68f00/podcast/rss";
+    let original = db.add_feed(url, "Good Vibes", Some("Old")).unwrap();
+    let moved =
+        blindrss_core::refresh::subscribe_url(&db, url, Some("Podcasts"), "deleted", None).unwrap();
+    assert_eq!(moved.id, original.id);
+    assert_eq!(moved.category.as_deref(), Some("Podcasts"));
+    let reused = blindrss_core::refresh::subscribe_url(&db, url, None, "deleted", None).unwrap();
+    assert_eq!(reused.category.as_deref(), Some("Podcasts"));
+    assert_eq!(db.feeds().unwrap().len(), 1);
+}

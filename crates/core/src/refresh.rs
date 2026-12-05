@@ -474,6 +474,12 @@ pub fn subscribe_url(
     global_delete_behavior: &str,
     retention_cutoff: Option<&str>,
 ) -> Result<Feed, String> {
+    if let Some(feed) = db
+        .subscribe_feed(url, None, category)
+        .map_err(|e| e.to_string())?
+    {
+        return Ok(feed);
+    }
     let (feed_url, parsed) = crate::discovery::resolve_subscribe_url(url)?;
     let title = if parsed.title.trim().is_empty() {
         feed_url.clone()
@@ -481,8 +487,9 @@ pub fn subscribe_url(
         parsed.title.clone()
     };
     let feed = db
-        .add_feed(&feed_url, &title, category)
-        .map_err(|e| format!("{e}"))?;
+        .subscribe_feed(&feed_url, Some(&title), category)
+        .map_err(|e| e.to_string())?
+        .expect("a title was supplied for a new feed");
     if crate::discovery::source_listing_url(&feed_url).is_some() {
         if let Err(e) = refresh_feed_with_options(
             db,

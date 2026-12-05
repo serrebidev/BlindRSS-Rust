@@ -1532,18 +1532,27 @@ impl MinifluxClient {
     /// case-insensitively against the server inventory and
     /// created when missing; with no category the account's
     /// first category is used, as Miniflux requires one.
-    /// An HTTP 400 for an already-subscribed URL counts as
-    /// success with the existing feed's id, as in Python.
+    /// An existing subscription is moved when a category was selected.
     pub fn create_feed_remote_in(
         &self,
         feed_url: &str,
         category: Option<&str>,
     ) -> Result<i64, String> {
+        self.create_or_find_feed(feed_url, category, true)
+    }
+
+    pub(crate) fn create_or_find_feed(
+        &self,
+        feed_url: &str,
+        category: Option<&str>,
+        move_existing: bool,
+    ) -> Result<i64, String> {
+        let category = category.map(str::trim).filter(|c| !c.is_empty());
         let cats = self.categories_remote()?;
         if cats.is_empty() {
             return Err("Miniflux account has no categories".to_string());
         }
-        let category_id = match category.map(str::trim).filter(|c| !c.is_empty()) {
+        let category_id = match category {
             None => cats[0].0,
             Some(title) => match cats.iter().find(|(_, t)| t.eq_ignore_ascii_case(title)) {
                 Some((id, _)) => *id,
@@ -1559,14 +1568,26 @@ impl MinifluxClient {
         {
             Ok(resp) => resp,
             Err(ureq::Error::StatusCode(400)) => {
-                // Already subscribed (Python treats the 400
-                // as success): answer with the existing id.
                 let feeds = self.feeds()?;
-                return feeds
+                let feed = feeds
                     .iter()
-                    .find(|f| f.feed_url == feed_url || f.site_url == feed_url)
-                    .map(|f| f.id)
-                    .ok_or_else(|| "create feed failed: HTTP 400".to_string());
+                    .find(|f| f.feed_url == feed_url)
+                    .or_else(|| {
+                        let mut matches = feeds.iter().filter(|f| f.site_url == feed_url);
+                        let first = matches.next()?;
+                        matches.next().is_none().then_some(first)
+                    })
+                    .ok_or_else(|| "create feed failed: HTTP 400".to_string())?;
+                if move_existing
+                    && let Some(title) = category
+                    && !feed
+                        .category
+                        .as_ref()
+                        .is_some_and(|cat| cat.title.eq_ignore_ascii_case(title))
+                {
+                    self.put_feed(feed.id, serde_json::json!({"category_id": category_id}))?;
+                }
+                return Ok(feed.id);
             }
             Err(e) => {
                 // Companion fallback (Python add_feed): the server may sit
@@ -1684,11 +1705,15 @@ impl MinifluxClient {
         if body.is_empty() {
             return Ok(());
         }
+        self.put_feed(feed_id, serde_json::Value::Object(body))
+    }
+
+    fn put_feed(&self, feed_id: i64, body: serde_json::Value) -> Result<(), String> {
         crate::http::agent()
             .put(&format!("{}/v1/feeds/{feed_id}", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
-            .send(serde_json::Value::Object(body).to_string())
+            .send(body.to_string())
             .map_err(|e| format!("update feed failed: {e}"))?;
         Ok(())
     }
@@ -2235,13 +2260,15 @@ mod miniflux_fallback_tests {
     /// https://anchor.fm/s/11ae68f00/podcast/rss — already on
     /// the server — failed in the app forever.
     #[test]
-    fn create_feed_duplicate_400_returns_existing_id() {
+    fn create_feed_duplicate_400_moves_existing_subscription() {
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let addr = listener.local_addr().unwrap();
         let post_body = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
         let post_body2 = post_body.clone();
+        let moved = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+        let moved2 = moved.clone();
         std::thread::spawn(move || {
-            for _ in 0..3 {
+            for _ in 0..4 {
                 let Ok((mut stream, _)) = listener.accept() else {
                     break;
                 };
@@ -2276,15 +2303,21 @@ mod miniflux_fallback_tests {
                 }
                 let request = String::from_utf8_lossy(&req).to_string();
                 let (status, body) = if request.starts_with("GET /v1/categories") {
-                    (200, r#"[{"id":5,"title":"Blind"}]"#)
+                    (
+                        200,
+                        r#"[{"id":2,"title":"Old"},{"id":5,"title":"Podcasts"}]"#,
+                    )
                 } else if request.starts_with("POST /v1/feeds") {
                     *post_body2.lock().unwrap() = request[head_end..].to_string();
                     (400, r#"{"error_message":"This feed already exists."}"#)
                 } else if request.starts_with("GET /v1/feeds") {
                     (
                         200,
-                        r#"[{"id":3724,"title":"Good Vibes","feed_url":"https://anchor.fm/s/11ae68f00/podcast/rss","site_url":"https://podcasters.spotify.com/pod/show/marc-aflalo2"}]"#,
+                        r#"[{"id":3724,"title":"Good Vibes","feed_url":"https://anchor.fm/s/11ae68f00/podcast/rss","site_url":"https://podcasters.spotify.com/pod/show/marc-aflalo2","category":{"id":2,"title":"Old"}}]"#,
                     )
+                } else if request.starts_with("PUT /v1/feeds/3724 ") {
+                    *moved2.lock().unwrap() = request[head_end..].to_string();
+                    (200, "{}")
                 } else {
                     (404, "{}")
                 };
@@ -2300,9 +2333,13 @@ mod miniflux_fallback_tests {
         let base = format!("http://{addr}");
         let client = MinifluxClient::new(&base, "token").with_refresh_config(&Config::default());
         let id = client
-            .create_feed_remote_in("https://anchor.fm/s/11ae68f00/podcast/rss", Some("Blind"))
+            .create_feed_remote_in(
+                "https://anchor.fm/s/11ae68f00/podcast/rss",
+                Some("Podcasts"),
+            )
             .unwrap();
         assert_eq!(id, 3724);
+        assert_eq!(*moved.lock().unwrap(), r#"{"category_id":5}"#);
         // The create always carries a category id (Miniflux
         // files every feed under one), matched by title.
         let sent = post_body.lock().unwrap().clone();

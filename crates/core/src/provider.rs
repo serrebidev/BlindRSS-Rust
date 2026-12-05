@@ -382,7 +382,7 @@ impl HostedProvider {
                 let mut count = 0;
                 for (_title, url, category) in &triples {
                     let cat = target.unwrap_or(category.as_str());
-                    if client.create_feed_remote_in(url, Some(cat)).is_ok() {
+                    if client.create_or_find_feed(url, Some(cat), false).is_ok() {
                         count += 1;
                     }
                 }
@@ -519,15 +519,6 @@ impl Provider for HostedProvider {
                 self.greader()?.subscribe_remote_in(url, category)?;
             }
             HostedKind::Miniflux => {
-                // The category-aware create (Python's Miniflux
-                // add_feed): it always sends a category_id, and
-                // an HTTP 400 for an already-subscribed URL
-                // counts as success with the existing feed's id.
-                // The bare create treated that 400 as a hard
-                // failure, so re-subscribing a feed the server
-                // already had — e.g. after a first attempt whose
-                // create landed but whose sync failed — could
-                // never succeed from the app.
                 self.miniflux()?.create_feed_remote_in(url, category)?;
             }
         }

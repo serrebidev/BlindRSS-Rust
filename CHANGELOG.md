@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.137
+
+- Add Feed moves an existing local or Miniflux subscription into the selected category. Adding Good Vibes again under Podcasts keeps its existing episode history.
+
 ## 0.1.136
 
 - Subscribing to a feed your Miniflux account already has no longer fails. Miniflux answers a second subscribe with an "already exists" error, and BlindRSS treated that as a failed subscription, so a feed whose first subscribe reached the server (for example https://anchor.fm/s/11ae68f00/podcast/rss) could never be added from the app afterwards. It now counts as subscribed, with the existing feed. A category chosen in Add Feed is also filed on the server now, instead of only locally.
