@@ -85,6 +85,38 @@ pub fn host_matches(url: &str, domain: &str) -> bool {
     host == domain || host.ends_with(&format!(".{domain}"))
 }
 
+pub(crate) fn is_android_authority_promo(text: &str) -> bool {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    matches!(
+        text.as_str(),
+        "Don’t want to miss the best from Android Authority?"
+            | "Don't want to miss the best from Android Authority?"
+            | concat!(
+                "Set us as a preferred source in Google Search to support us and make sure ",
+                "you never miss our latest exclusive reports, expert analysis, and much more."
+            )
+    )
+}
+
+pub(crate) fn strip_android_authority_promo_text<'a>(
+    text: &'a str,
+    url: &str,
+) -> std::borrow::Cow<'a, str> {
+    if !host_matches(url, "androidauthority.com") {
+        return text.into();
+    }
+    normalize_whitespace(
+        &text
+            .lines()
+            .filter(|line| {
+                !is_android_authority_promo(line.trim_start_matches([' ', '\t', '*', '-', '•']))
+            })
+            .collect::<Vec<_>>()
+            .join("\n"),
+    )
+    .into()
+}
+
 /// Path of a URL (no query/fragment), for the GitHub page check.
 fn path_of(url: &str) -> String {
     let after_scheme = match url.find("://") {
@@ -1372,7 +1404,9 @@ pub fn postprocess_extracted_text(text: &str, url: &str, published: &str) -> Str
         return String::new();
     }
     let netloc = netloc_of(url);
-    let mut t = if netloc.ends_with("zdnet.com") {
+    let mut t = if host_matches(url, "androidauthority.com") {
+        strip_android_authority_promo_text(&t, url).into_owned()
+    } else if netloc.ends_with("zdnet.com") {
         strip_zdnet_recommends_block(&t)
     } else if netloc.ends_with("thetyee.ca") {
         strip_thetyee_boilerplate(&t)

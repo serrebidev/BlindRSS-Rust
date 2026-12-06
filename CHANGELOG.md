@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.138
+
+- Android Authority articles no longer interrupt the story with the in-article prompt to set the site as a preferred source in Google Search. The plain reader and Rich View both keep the surrounding article text.
+
 ## 0.1.137
 
 - Add Feed moves an existing local or Miniflux subscription into the selected category. Adding Good Vibes again under Podcasts keeps its existing episode history.

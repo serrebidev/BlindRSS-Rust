@@ -1078,6 +1078,40 @@ pub(crate) fn leaf_text(fragment: &str) -> String {
         .join(" ")
 }
 
+/// Android Authority embeds this promo as ordinary prose and a list, with
+/// generated classes and a link split across several inline elements.
+pub(crate) fn strip_android_authority_promo(html: &str) -> std::borrow::Cow<'_, str> {
+    if !html.contains("want to miss the best from") || !html.contains("Set us as a") {
+        return html.into();
+    }
+    let removals: Vec<_> = element_spans(html)
+        .into_iter()
+        .filter(|span| {
+            matches!(
+                span.name.as_str(),
+                "p" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+            ) && span.end - span.start <= 1600
+        })
+        .filter(|span| {
+            let inner = span.inner(html);
+            (inner.contains("want to miss the best from") || inner.contains("Set us as a"))
+                && crate::postprocess::is_android_authority_promo(&html_to_text_raw(inner, false))
+                && !tag_tokens(inner).iter().any(|tag| {
+                    matches!(
+                        tag.name.as_str(),
+                        "img" | "iframe" | "video" | "audio" | "table"
+                    )
+                })
+        })
+        .map(|span| (span.start, span.end))
+        .collect();
+    if removals.is_empty() {
+        html.into()
+    } else {
+        remove_spans(html, removals).into()
+    }
+}
+
 /// Drop every `<figcaption>` subtree (Brandon's reports,
 /// 2026-11-08): figure captions and their "Credit:" /
 /// "Image:" lines are photo furniture, not article prose —
@@ -1896,7 +1930,7 @@ pub fn html_to_text_with_structure(
     keep_alt: bool,
     options: StructureOptions,
 ) -> String {
-    let html = strip_slider_chrome(html);
+    let html = strip_slider_chrome(&strip_android_authority_promo(html));
     html_to_text_raw(
         &linearize_structure_html(&html, options, Some(TABLE_MAX_ROWS)),
         keep_alt,
@@ -2712,7 +2746,7 @@ pub fn extract_article_opts(
     // CSS-only quizzes are removed before any extraction pass
     // reads the page (Python `_extract_text_any` does the same —
     // their prose otherwise vouches for itself everywhere).
-    let quiz_stripped = strip_css_quizzes(html_in);
+    let quiz_stripped = strip_css_quizzes(&strip_android_authority_promo(html_in));
     let html_in = &quiz_stripped;
     // Figure captions are furniture, not prose (see
     // drop_figcaptions); no engine may see them. PhotoSwipe's
@@ -3233,7 +3267,8 @@ pub fn fetch_via_jina_text(url: &str) -> Option<String> {
     // trailing cookie-block cut, then the edge nav-run trim.
     let text = markdown_to_text(&text);
     let text = crate::postprocess::strip_proxy_trailing_boilerplate(&text);
-    Some(crate::postprocess::strip_edge_nav_runs(&text))
+    let text = crate::postprocess::strip_edge_nav_runs(&text);
+    Some(crate::postprocess::strip_android_authority_promo_text(&text, url).into_owned())
 }
 
 /// Convert proxy Markdown to plain text: links keep their
@@ -3334,7 +3369,9 @@ pub fn fetch_via_smry(url: &str) -> Option<(String, String)> {
         .call()
         .ok()?;
     let sse = resp.body_mut().read_to_string().ok()?;
-    parse_smry_stream(&sse)
+    let (title, text) = parse_smry_stream(&sse)?;
+    let text = crate::postprocess::strip_android_authority_promo_text(&text, url).into_owned();
+    (text.chars().count() >= 300).then_some((title, text))
 }
 
 /// Rewrite a Wayback snapshot URL to its raw `id_` form

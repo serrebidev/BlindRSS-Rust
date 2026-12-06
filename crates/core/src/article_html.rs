@@ -1261,7 +1261,8 @@ pub fn clean_article_html(html: &str, url: &str, use_traf_prune: bool) -> String
     // CSS-only quizzes go first: the trafilatura prune below reads
     // the page too, and its ground-truth text would otherwise
     // vouch for the quiz's paragraphs (Python does the same).
-    let quiz_stripped = crate::extract::strip_css_quizzes(html);
+    let quiz_stripped =
+        crate::extract::strip_css_quizzes(&crate::extract::strip_android_authority_promo(html));
     let html = &quiz_stripped;
     // Captions go before any pick reads the page, in step
     // with the text cascade (Brandon's reports, 2026-11-08):

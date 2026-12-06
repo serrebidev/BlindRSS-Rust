@@ -239,6 +239,60 @@ fn android_authority_credits_and_google_promo_are_dropped() {
     assert!(out.contains("<p>Amazfit makes cheap watches.</p>"));
 }
 
+#[test]
+fn android_authority_preferred_source_promo_stays_out_of_the_readers() {
+    let url = "https://www.androidauthority.com/oneplus-bootloader-unlocking-restriction-coloros-16-3587810/";
+    let html = "<article><p>OnePlus is placing additional restrictions on bootloader unlocking. \
+                Applicants must request permission to unlock a device, and OnePlus limits how \
+                often they can send a request.</p>\
+                <div class='e_Hb e_bD' data-container-type='content'><div class='e_Hb e_hc'>\
+                <img alt='OnePlus comparison chart' src='/comparison.png'>\
+                <p><strong>Don’t want to miss the best from <em>Android Authority</em>?</strong></p>\
+                <ul><li>Set us as a <strong><a href='/android-authority-preferred-source-google-search-3586296/'>p</a>\
+                <a href='/android-authority-preferred-source-google-search-3586296/'>referred</a>\
+                <a href='/android-authority-preferred-source-google-search-3586296/'>&nbsp;source in Google Search</a>\
+                </strong> to support us and make sure you never miss our latest exclusive reports, \
+                expert analysis, and much more.</li></ul></div></div>\
+                <p>The rule applies to users in China with ColorOS 16. OnePlus also says unlocking \
+                does not void the warranty if users can restore the original firmware. \
+                Google Search is unrelated to these new rules.</p></article>";
+    let blindrss_core::ExtractOutcome::Article { text, .. } =
+        blindrss_core::extract::extract_article(html, url, Some(html))
+    else {
+        panic!("expected full text");
+    };
+    for body in [
+        text,
+        blindrss_core::extract::html_to_text(html),
+        blindrss_core::article_html::clean_article_html(html, url, false),
+        blindrss_core::extract::apply_site_cleaners(
+            "OnePlus is placing additional restrictions.\n\n\
+             Don’t want to miss the best from Android Authority?\n\
+             - Set us as a preferred\u{a0}source in Google Search to support us and make sure \
+             you never miss our latest exclusive reports, expert analysis, and much more.\n\n\
+             Google Search is unrelated.",
+            url,
+        ),
+    ] {
+        assert!(!body.contains("want to miss the best"), "{body}");
+        assert!(!body.contains("latest exclusive reports"), "{body}");
+        assert!(
+            body.contains("OnePlus is placing additional restrictions"),
+            "{body}"
+        );
+        assert!(body.contains("Google Search is unrelated"), "{body}");
+    }
+    let quoted_heading = "<p>Don’t want to miss the best from Android Authority?</p>";
+    assert!(blindrss_core::extract::html_to_text(quoted_heading).contains("want to miss the best"));
+    assert!(
+        blindrss_core::extract::html_to_text_opts(html, true).contains("OnePlus comparison chart")
+    );
+    assert!(
+        blindrss_core::article_html::clean_article_html(html, url, false)
+            .contains("comparison.png")
+    );
+}
+
 /// Windows Latest report (2026-11-30): WordPress `[video]` shortcodes
 /// put a bare `<a href=x.mp4>x.mp4</a>` fallback inside `<video>`, and
 /// the feed body (which wins the full-text view when it is longer) read
