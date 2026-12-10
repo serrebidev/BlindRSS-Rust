@@ -22,9 +22,11 @@
 //!   store (CryptoAPI Root / the System keychain), the same
 //!   child-process checks run against the real platform
 //!   verifier, and the CA is removed again. The
-//!   `GITHUB_ACTIONS` gate is load-bearing: a developer or
-//!   user machine running the test suite must never have its
-//!   trust store modified, so outside an ephemeral runner
+//!   `GITHUB_ACTIONS` plus `RUNNER_ENVIRONMENT=github-hosted`
+//!   gate is load-bearing: `GITHUB_ACTIONS` alone is also true
+//!   on a self-hosted runner, and a developer, user or
+//!   self-hosted machine must never have its trust store
+//!   modified, so outside an ephemeral GitHub-hosted runner
 //!   those legs report themselves skipped instead of
 //!   pretending to cover the platform store.
 //!
@@ -299,10 +301,12 @@ fn system_trust_private_ca() {
     }
     #[cfg(any(target_os = "windows", target_os = "macos"))]
     {
-        if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true") {
+        if std::env::var("GITHUB_ACTIONS").as_deref() != Ok("true")
+            || std::env::var("RUNNER_ENVIRONMENT").as_deref() != Ok("github-hosted")
+        {
             eprintln!(
                 "system_trust_private_ca: trusted-store leg skipped outside an \
-                 ephemeral GitHub Actions runner; a real machine's trust store \
+                 ephemeral GitHub-hosted runner; a real or self-hosted machine's trust store \
                  is never modified by tests"
             );
             return;
