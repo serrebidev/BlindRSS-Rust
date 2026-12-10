@@ -6902,7 +6902,7 @@ fn main() {
                     ),
                 );
                 frame_ft.set_status_text(
-                    &t("Full text ({source}, cached)").replace("{source}", &source.to_string()),
+                    &t("Full text ({source}, cached)").replace("{source}", source),
                     0,
                 );
                 return;
@@ -10011,14 +10011,8 @@ fn main() {
                         .map(|(_, y)| reader.get_line_text(y))
                         .unwrap_or_default();
                     let line = line.trim();
-                    frame.set_status_text(
-                        &t("Found: {line}").replace("{line}", &line.to_string()),
-                        0,
-                    );
-                    announce(
-                        "general",
-                        &t("Found: {line}").replace("{line}", &line.to_string()),
-                    );
+                    frame.set_status_text(&t("Found: {line}").replace("{line}", line), 0);
+                    announce("general", &t("Found: {line}").replace("{line}", line));
                     true
                 }
                 None => {
@@ -10143,7 +10137,7 @@ fn main() {
             Rc::new(move || {
                 if !player::dispatch_command(cmd) {
                     frame_pc.set_status_text(
-                        &t("{label}: no player is open").replace("{label}", &label.to_string()),
+                        &t("{label}: no player is open").replace("{label}", label),
                         0,
                     );
                 }
@@ -11266,7 +11260,7 @@ fn main() {
                 for (slot, (label, _url)) in chapter_hrefs.iter().enumerate() {
                     sub = sub.append_item(
                         M_CHAPTER_LINK_BASE + slot as i32,
-                        &t("Open {label}").replace("{label}", &label.to_string()),
+                        &t("Open {label}").replace("{label}", label),
                         "",
                     );
                 }
@@ -12586,7 +12580,7 @@ fn main() {
                                         &text,
                                     ),
                                 );
-                                frame_tick.set_status_text(&t("Full text ({source})").replace("{source}", &source.to_string()), 0);
+                                frame_tick.set_status_text(&t("Full text ({source})").replace("{source}", source), 0);
                             }
                             (_, blindrss_core::extract::ExtractOutcome::Gate { reason }) => {
                                 frame_tick.set_status_text(
