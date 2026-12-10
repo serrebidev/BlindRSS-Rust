@@ -85,6 +85,173 @@ pub fn status_agent() -> ureq::Agent {
     ureq::Agent::new_with_config(config)
 }
 
+/// TLS configuration that verifies certificates against the
+/// operating system trust store (ureq `platform-verifier`):
+/// hostname and certificate validation stay fully enabled, but
+/// a locally trusted private CA is honoured, matching the
+/// Python client's system-store behaviour for self-hosted
+/// providers. Never a substitute for the feed-only insecure
+/// retry below, and never disabled verification.
+pub fn system_trust_tls_config() -> ureq::tls::TlsConfig {
+    ureq::tls::TlsConfig::builder()
+        .root_certs(ureq::tls::RootCerts::PlatformVerifier)
+        .build()
+}
+
+/// An agent like the shared one (configured User-Agent and
+/// global timeout) that trusts the operating system store.
+pub fn system_trust_agent() -> ureq::Agent {
+    system_trust_agent_with(timeout_secs().max(1), None, true)
+}
+
+/// System-trust agent for call sites with their own timeout or
+/// status handling, so routing a provider through the platform
+/// verifier never changes its timing or HTTP-status behaviour.
+pub fn system_trust_agent_with(
+    global_timeout_secs: u64,
+    connect_timeout_secs: Option<u64>,
+    http_status_as_error: bool,
+) -> ureq::Agent {
+    let mut builder = ureq::Agent::config_builder()
+        .timeout_global(Some(Duration::from_secs(global_timeout_secs.max(1))))
+        .user_agent(user_agent())
+        .http_status_as_error(http_status_as_error)
+        .tls_config(system_trust_tls_config());
+    if let Some(secs) = connect_timeout_secs {
+        builder = builder.timeout_connect(Some(Duration::from_secs(secs.max(1))));
+    }
+    ureq::Agent::new_with_config(builder.build())
+}
+
+/// Scheme and authority of an endpoint with any embedded
+/// credentials removed, for diagnostics: the path, query and
+/// userinfo of a configured server URL are never shown.
+fn redacted_endpoint(endpoint: &str) -> String {
+    let Some((scheme, rest)) = endpoint.split_once("://") else {
+        return "the configured server".to_string();
+    };
+    let authority = rest.split(['/', '?', '#']).next().unwrap_or_default();
+    let host = authority
+        .rsplit_once('@')
+        .map_or(authority, |(_, host)| host);
+    if host.is_empty() {
+        "the configured server".to_string()
+    } else {
+        format!("{scheme}://{host}")
+    }
+}
+
+/// Remove a secret and any URL userinfo from an error detail
+/// before it reaches the user. Provider tokens travel in
+/// headers, but a transport error must never be able to echo
+/// one back, whatever a server or proxy puts in its text.
+fn redact_detail(detail: &str, secret: &str) -> String {
+    let mut text = if secret.is_empty() {
+        detail.to_string()
+    } else {
+        detail.replace(secret, "[redacted]")
+    };
+    // Blank `scheme://userinfo@` wherever it appears.
+    let mut out = String::with_capacity(text.len());
+    while let Some(pos) = text.find("://") {
+        let (head, tail) = text.split_at(pos + 3);
+        out.push_str(head);
+        let authority_end = tail
+            .find(['/', '?', '#', ' ', '"', '\''])
+            .unwrap_or(tail.len());
+        let (authority, rest) = tail.split_at(authority_end);
+        match authority.rsplit_once('@') {
+            Some((_, host)) => {
+                out.push_str("[redacted]@");
+                out.push_str(host);
+            }
+            None => out.push_str(authority),
+        }
+        text = rest.to_string();
+    }
+    out.push_str(&text);
+    out
+}
+
+/// One actionable, credential-safe diagnostic for a provider
+/// connection failure, classified as certificate, hostname,
+/// authentication, network, or a plain HTTP status.
+pub fn connection_diagnostic(
+    service: &str,
+    action: &str,
+    endpoint: &str,
+    secret: &str,
+    error: &ureq::Error,
+) -> String {
+    let status = match error {
+        ureq::Error::StatusCode(code) => Some(*code),
+        _ => None,
+    };
+    connection_diagnostic_text(
+        service,
+        action,
+        endpoint,
+        secret,
+        status,
+        &error.to_string(),
+    )
+}
+
+fn connection_diagnostic_text(
+    service: &str,
+    action: &str,
+    endpoint: &str,
+    secret: &str,
+    status: Option<u16>,
+    detail: &str,
+) -> String {
+    let server = redacted_endpoint(endpoint);
+    let detail = redact_detail(detail, secret);
+    let lower = detail.to_lowercase();
+    let any = |markers: &[&str]| markers.iter().any(|m| lower.contains(m));
+    let what = if let Some(code @ (401 | 403)) = status {
+        format!(
+            "authentication or access was rejected (HTTP {code}); check the API key and that this account may use the API"
+        )
+    } else if any(&[
+        "notvalidforname",
+        "not valid for name",
+        "certificate name mismatch",
+        "hostname mismatch",
+        "cert not valid for",
+    ]) {
+        "the certificate is not valid for this hostname; use the name the certificate was issued for, or reissue it for this host".to_string()
+    } else if looks_like_ssl_cert_error(&detail)
+        || any(&[
+            "invalid peer certificate",
+            "unknown issuer",
+            "untrusted",
+            "bad certificate",
+            "certificate",
+        ])
+    {
+        "the certificate could not be verified against the system trust store; install the server CA in the operating system store and check the certificate chain and dates".to_string()
+    } else if let Some(code) = status {
+        format!("the server returned HTTP {code}")
+    } else if any(&[
+        "timed out",
+        "timeout",
+        "dns",
+        "failed to lookup",
+        "name or service not known",
+        "connection refused",
+        "connection reset",
+        "unreachable",
+        "network",
+        "connect",
+    ]) {
+        "the server could not be reached; check the address, port, DNS, and that the service is running".to_string()
+    } else {
+        "the connection failed".to_string()
+    };
+    format!("{service} {action} failed for {server}: {what}. Detail: {detail}")
+}
+
 /// Whether the feed SSL fallback is enabled (config
 /// `ignore_feed_ssl_errors`, Python default true).
 pub fn ssl_fallback_allowed() -> bool {
@@ -154,4 +321,58 @@ pub fn with_rate_limit_backoff<T>(
         return Err("rate limited by the provider (429)".to_string());
     }
     Ok(value2)
+}
+
+#[cfg(test)]
+mod diagnostic_tests {
+    use super::*;
+
+    fn diag(status: Option<u16>, detail: &str) -> String {
+        connection_diagnostic_text(
+            "Miniflux",
+            "GET /v1/feeds",
+            "https://user:pass@rss.example.test:8443/miniflux?token=abc",
+            "sekret-key",
+            status,
+            detail,
+        )
+    }
+
+    #[test]
+    fn classifies_certificate_hostname_auth_and_network() {
+        assert!(
+            diag(None, "invalid peer certificate: UnknownIssuer").contains("system trust store")
+        );
+        assert!(
+            diag(None, "invalid peer certificate: NotValidForName")
+                .contains("not valid for this hostname")
+        );
+        assert!(diag(Some(401), "http: 401").contains("authentication"));
+        assert!(diag(Some(403), "http: 403").contains("authentication"));
+        assert!(diag(Some(500), "http: 500").contains("HTTP 500"));
+        assert!(diag(None, "connection refused").contains("could not be reached"));
+        assert!(diag(None, "failed to lookup address").contains("could not be reached"));
+    }
+
+    #[test]
+    fn never_shows_credentials_path_or_query() {
+        let text = diag(
+            None,
+            "connect https://user:pass@rss.example.test:8443/x failed with sekret-key",
+        );
+        assert!(text.contains("https://rss.example.test:8443"), "{text}");
+        for leaked in ["pass", "sekret-key", "token=abc", "/miniflux"] {
+            assert!(!text.contains(leaked), "{leaked} leaked in {text}");
+        }
+    }
+
+    #[test]
+    fn system_trust_agents_build_with_each_shape() {
+        // Construction only: no network. The platform verifier
+        // must be selectable for the shared, worker and
+        // status-aware shapes the providers use.
+        std::hint::black_box(system_trust_agent());
+        std::hint::black_box(system_trust_agent_with(18, None, true));
+        std::hint::black_box(system_trust_agent_with(90, Some(3), false));
+    }
 }

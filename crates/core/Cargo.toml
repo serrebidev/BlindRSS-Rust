@@ -15,7 +15,7 @@ serde_json = { version = "1", features = ["preserve_order"] }
 encoding_rs = "0.8"
 flate2 = "1"
 sha2 = "0.11"
-ureq = { version = "3", features = ["rustls"] }
+ureq = { version = "3", features = ["rustls", "platform-verifier"] }
 uuid = { version = "1", features = ["v4"] }
 opml = "1.1.6"
 zip = { version = "2", default-features = false, features = ["deflate"] }
