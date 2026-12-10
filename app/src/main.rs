@@ -1452,13 +1452,9 @@ fn notify_desktop(tray: &TaskBarIcon, title: &str, body: &str) {
     #[cfg(target_os = "macos")]
     {
         let _ = tray;
-        let script = format!(
-            "display notification \"{}\" with title \"{}\"",
-            body.replace('\"', "'"),
-            title.replace('\"', "'")
-        );
+        // Feed text as argv, never script text (#6).
         let _ = std::process::Command::new("osascript")
-            .args(["-e", &script])
+            .args(blindrss_core::notify::osascript_notification_args(title, body))
             .spawn();
     }
     #[cfg(all(unix, not(target_os = "macos")))]

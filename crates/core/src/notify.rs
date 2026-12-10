@@ -542,6 +542,27 @@ pub fn resolve_payload_article(
     })
 }
 
+/// Arguments for a macOS `osascript` notification (#6).
+/// Title and body are feed-controlled, so they travel as
+/// `argv` items, never interpolated into the script: the
+/// old string form escaped only double quotes, so a
+/// trailing backslash broke (or bent) the AppleScript.
+/// Verified on macOS that `on run argv` passes quotes and
+/// trailing backslashes through verbatim.
+pub fn osascript_notification_args(title: &str, body: &str) -> Vec<String> {
+    vec![
+        "-e".to_string(),
+        "on run argv".to_string(),
+        "-e".to_string(),
+        "display notification (item 1 of argv) with title (item 2 of argv)".to_string(),
+        "-e".to_string(),
+        "end run".to_string(),
+        "--".to_string(),
+        body.to_string(),
+        title.to_string(),
+    ]
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -594,5 +615,23 @@ mod tests {
         assert_eq!(notification_body("", "Feed", true), "Feed");
         assert_eq!(notification_body("prev", "Feed", false), "prev");
         assert_eq!(notification_body("", "", true), "New article available.");
+    }
+
+    #[test]
+    fn osascript_args_never_interpolate_feed_text() {
+        // #6: quotes, trailing backslashes, and AppleScript
+        // syntax in feed text must stay inert argv items.
+        let title = "Feed \\"; do shell script \"id\\";
+        let body = "a\"b\\";
+        let args = osascript_notification_args(title, body);
+        assert_eq!(args.len(), 9);
+        assert_eq!(args[6], "--");
+        assert_eq!(args[7], body);
+        assert_eq!(args[8], title);
+        for script in &args[..6] {
+            assert!(!script.contains(title));
+            assert!(!script.contains(body));
+            assert!(!script.contains("do shell script"));
+        }
     }
 }
