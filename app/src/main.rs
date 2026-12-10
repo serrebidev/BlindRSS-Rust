@@ -689,7 +689,10 @@ fn mark_selected_read_opened(st: &mut State, frame: &Frame) -> Option<Article> {
     if let Some(slot) = st.articles.get_mut(idx) {
         slot.is_read = true;
     }
-    frame.set_status_text(&format!("Read: {}", a.title), 0);
+    frame.set_status_text(
+        &t("Read: {title}").replace("{title}", &a.title.to_string()),
+        0,
+    );
     Some(a)
 }
 
@@ -1225,7 +1228,12 @@ fn update_reading_position(frame: &Frame, reader: &TextCtrl) {
     }
     if let Some((_column, line)) = reader.position_to_xy(reader.get_insertion_point()) {
         let line = (line + 1).min(i64::from(total));
-        frame.set_status_text(&format!("Line {line} of {total}"), READING_STATUS_FIELD);
+        frame.set_status_text(
+            &t("Line {line} of {total}")
+                .replace("{line}", &line.to_string())
+                .replace("{total}", &total.to_string()),
+            READING_STATUS_FIELD,
+        );
     }
 }
 
@@ -1913,7 +1921,7 @@ fn request_rich_article(
     };
     if let Some(html) = state.rich_reader.select(request, std::time::Instant::now()) {
         view.render(&html, &article.url);
-        frame.set_status_text("Rich HTML retrieved from cache", 0);
+        frame.set_status_text(&t("Rich HTML retrieved from cache"), 0);
         true
     } else {
         false
@@ -3387,9 +3395,9 @@ fn uncategorized_unread(
 
 fn uncategorized_node_label(unread: i64) -> String {
     if unread > 0 {
-        format!("Uncategorized ({unread})")
+        t("Uncategorized ({count})").replace("{count}", &unread.to_string())
     } else {
-        "Uncategorized".to_string()
+        t("Uncategorized")
     }
 }
 
@@ -3597,14 +3605,14 @@ fn rebuild_tree(state: &mut State, tree: &TreeCtrl) {
     // everything. The root keeps the all-articles filter data
     // ("") only so programmatic fallbacks land somewhere sane;
     // the visible all-articles entry is the first child.
-    let Some(root) = tree.add_root("All Articles", None, None) else {
+    let Some(root) = tree.add_root(&t("All Articles"), None, None) else {
         return;
     };
     // Item data carries the feed filter: empty string = all feeds,
     // otherwise the feed id. (TreeItemId has no PartialEq, so data is
     // the reliable way to identify the selected item.)
     tree.set_custom_data_direct(&root, String::new());
-    let all_item = tree.append_item_with_data(&root, "All Articles", String::new(), None, None);
+    let all_item = tree.append_item_with_data(&root, &t("All Articles"), String::new(), None, None);
     let Some(db) = state.db.as_ref() else { return };
     // One grouped count query for the whole tree (Python's
     // shape). Per-feed COUNTs here were the ~30 s startup on
@@ -3641,7 +3649,13 @@ fn rebuild_tree(state: &mut State, tree: &TreeCtrl) {
     // Built-in Favorites view (Audit 8 G06): Python adds the
     // node whenever the provider supports favorites, which
     // every backend does. Item data is the shared view id.
-    tree.append_item_with_data(&root, "Favorites", "favorites:all".to_string(), None, None);
+    tree.append_item_with_data(
+        &root,
+        &t("Favorites"),
+        "favorites:all".to_string(),
+        None,
+        None,
+    );
     // Deleted Articles view (Forgejo #6): Python appends the
     // node right after Favorites whenever the provider supports
     // restoring deleted articles (every backend here does, as
@@ -3649,7 +3663,7 @@ fn rebuild_tree(state: &mut State, tree: &TreeCtrl) {
     // the label is the node's accessible name in the tree.
     tree.append_item_with_data(
         &root,
-        "Deleted Articles",
+        &t("Deleted Articles"),
         blindrss_core::db::DELETED_VIEW_ID.to_string(),
         None,
         None,
@@ -3699,7 +3713,7 @@ fn rebuild_tree(state: &mut State, tree: &TreeCtrl) {
     if recommendations_node_present(db) {
         tree.append_item_with_data(
             &root,
-            "Recommendations",
+            &t("Recommendations"),
             blindrss_core::youtube_account::RECOMMENDATIONS_FEED_ID.to_string(),
             None,
             None,
@@ -3709,9 +3723,13 @@ fn rebuild_tree(state: &mut State, tree: &TreeCtrl) {
     if let Ok(folders) = db.smart_folders()
         && !folders.is_empty()
     {
-        let Some(sf_root) =
-            tree.append_item_with_data(&root, "Smart Folders", "smart:".to_string(), None, None)
-        else {
+        let Some(sf_root) = tree.append_item_with_data(
+            &root,
+            &t("Smart Folders"),
+            "smart:".to_string(),
+            None,
+            None,
+        ) else {
             return;
         };
         for (id, name, _rule, _pos) in &folders {
@@ -4336,7 +4354,7 @@ fn run_mark_all(
                     let _ = db.mark_recommendations_read(&account, favorites_only);
                 }
                 drop(st);
-                frame.set_status_text("Marking all read...", 0);
+                frame.set_status_text(&t("Marking all read..."), 0);
                 let tx = tx.clone();
                 std::thread::spawn(move || {
                     let cfg =
@@ -4384,7 +4402,10 @@ fn run_mark_all(
             }
         }
     }
-    frame.set_status_text(&format!("Marked {count} articles read"), 0);
+    frame.set_status_text(
+        &t("Marked {count} articles read").replace("{count}", &count.to_string()),
+        0,
+    );
 }
 
 /// Merge recommendation rows into an article list and put the
@@ -5077,20 +5098,24 @@ fn main() {
             .and_then(|db| db.unread_count(None).ok())
             .unwrap_or(0);
         let mut tray_menu = Menu::builder()
-            .append_item(TRAY_UNREAD, &format!("Unread: {tray_unread0}"), "")
-            .append_item(TRAY_SHOW, "&Restore", "")
-            .append_item(TRAY_PLAYER_TOGGLE, "Show/Hide &Player", "")
+            .append_item(
+                TRAY_UNREAD,
+                &t("Unread: {count}").replace("{count}", &tray_unread0.to_string()),
+                "",
+            )
+            .append_item(TRAY_SHOW, &t("&Restore"), "")
+            .append_item(TRAY_PLAYER_TOGGLE, &t("Show/Hide &Player"), "")
             .append_separator()
-            .append_item(TRAY_REFRESH, "Refresh &Feeds", "")
+            .append_item(TRAY_REFRESH, &t("Refresh &Feeds"), "")
             .append_separator()
-            .append_item(TRAY_PLAY_PAUSE, "Play/Pause", "")
-            .append_item(TRAY_STOP, "Stop", "")
-            .append_item(TRAY_REWIND, "Rewind", "")
-            .append_item(TRAY_FF, "Fast Forward", "")
-            .append_item(TRAY_VOL_UP, "Volume Up", "")
-            .append_item(TRAY_VOL_DOWN, "Volume Down", "")
+            .append_item(TRAY_PLAY_PAUSE, &t("Play/Pause"), "")
+            .append_item(TRAY_STOP, &t("Stop"), "")
+            .append_item(TRAY_REWIND, &t("Rewind"), "")
+            .append_item(TRAY_FF, &t("Fast Forward"), "")
+            .append_item(TRAY_VOL_UP, &t("Volume Up"), "")
+            .append_item(TRAY_VOL_DOWN, &t("Volume Down"), "")
             .append_separator()
-            .append_item(TRAY_EXIT, "E&xit", "")
+            .append_item(TRAY_EXIT, &t("E&xit"), "")
             .build();
         tray_menu.enable_item(TRAY_UNREAD, false);
         tray.set_popup_menu(&mut tray_menu);
@@ -5210,7 +5235,9 @@ fn main() {
             .with_style(TextCtrlStyle::ProcessEnter)
             .build();
         msaa_names::set_name(&search_box, &t("Search"));
-        let search_btn = Button::builder(&search_panel).with_label("Search").build();
+        let search_btn = Button::builder(&search_panel)
+            .with_label(&t("Search"))
+            .build();
 
         let (tx, rx): (Sender<RefreshMsg>, Receiver<RefreshMsg>) = channel();
         let splitter = SplitterWindow::builder(&frame).build();
@@ -5421,10 +5448,16 @@ fn main() {
                     }
                     st.feeds = db.feeds().unwrap_or_default();
                     st.db = Some(db);
-                    frame.set_status_text(&format!("Loaded {}", path.display()), 0);
+                    frame.set_status_text(
+                        &t("Loaded {path}").replace("{path}", &path.display().to_string()),
+                        0,
+                    );
                 }
                 Err(e) => {
-                    frame.set_status_text(&format!("Could not open database: {e}"), 0);
+                    frame.set_status_text(
+                        &t("Could not open database: {e}").replace("{e}", &e.to_string()),
+                        0,
+                    );
                 }
             }
         }
@@ -6102,8 +6135,8 @@ fn main() {
                         st.refresh_paused_until = None;
                         st.refreshing = true;
                     }
-                    frame_btn.set_status_text("Syncing provider...", 0);
-                    announce("start_update", "Refresh Feeds");
+                    frame_btn.set_status_text(&t("Syncing provider..."), 0);
+                    announce("start_update", &t("Refresh Feeds"));
                     let tx = tx_refresh.clone();
                     let path = blindrss_core::provider::active_db_path(&cfg, &base_db_path());
                     std::thread::spawn(move || {
@@ -6171,8 +6204,8 @@ fn main() {
                     st.refresh_stopped.clone(),
                 )
             };
-            frame_btn.set_status_text("Refreshing feeds...", 0);
-            announce("start_update", "Refresh Feeds");
+            frame_btn.set_status_text(&t("Refreshing feeds..."), 0);
+            announce("start_update", &t("Refresh Feeds"));
             spawn_refresh(feeds, tx_refresh.clone(), cancel, stopped, force_full);
         });
         *tray_refresh_slot.borrow_mut() = Some(act_refresh.clone());
@@ -6207,8 +6240,8 @@ fn main() {
                         .store(false, std::sync::atomic::Ordering::Relaxed);
                     (st.cancel_refresh.clone(), st.refresh_stopped.clone())
                 };
-                frame_sub.set_status_text("Refreshing feeds...", 0);
-                announce("start_update", "Refresh Feeds");
+                frame_sub.set_status_text(&t("Refreshing feeds..."), 0);
+                announce("start_update", &t("Refresh Feeds"));
                 spawn_refresh(feeds, tx_sub.clone(), cancel, stopped, force_full);
             })
         };
@@ -6245,8 +6278,11 @@ fn main() {
                     tell_no_feed_selected(&frame_rf);
                     return;
                 };
-                frame_rf.set_status_text(&format!("Refreshing feed: {}...", feed.title), 0);
-                announce("start_update", "Refresh Feeds");
+                frame_rf.set_status_text(
+                    &t("Refreshing feed: {title}...").replace("{title}", &feed.title.to_string()),
+                    0,
+                );
+                announce("start_update", &t("Refresh Feeds"));
                 // Hosted feeds refresh through their provider's
                 // per-feed path, not by fetching the site.
                 if feed.id.starts_with("feed/") || feed.id.starts_with("miniflux:") {
@@ -6341,7 +6377,7 @@ fn main() {
                     .collect()
             };
             if articles.is_empty() {
-                frame_del.set_status_text("Select an article first", 0);
+                frame_del.set_status_text(&t("Select an article first"), 0);
                 return;
             }
             let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
@@ -6462,8 +6498,11 @@ fn main() {
             refill_articles(&mut st, &list);
             frame_del.set_status_text(
                 &match failure {
-                    Some(e) => format!("Processed {done} article(s); delete failed: {e}"),
-                    None => format!("Processed {done} selected article(s)"),
+                    Some(e) => t("Processed {done} article(s); delete failed: {e}")
+                        .replace("{done}", &done.to_string())
+                        .replace("{e}", &e.to_string()),
+                    None => t("Processed {done} selected article(s)")
+                        .replace("{done}", &done.to_string()),
                 },
                 0,
             );
@@ -6545,7 +6584,7 @@ fn main() {
             }
             let indices = selected_article_indices(&list, &st);
             if indices.is_empty() {
-                frame_fav.set_status_text("Select an article first", 0);
+                frame_fav.set_status_text(&t("Select an article first"), 0);
                 return;
             }
             let articles: Vec<Article> = indices.iter().map(|&i| st.articles[i].clone()).collect();
@@ -6566,19 +6605,19 @@ fn main() {
             }
             refill_articles(&mut st, &list);
             frame_fav.set_status_text(
-                if new_value {
-                    "Added to favorites"
+                &if new_value {
+                    t("Added to favorites")
                 } else {
-                    "Removed from favorites"
+                    t("Removed from favorites")
                 },
                 0,
             );
             announce(
                 "favorite_toggle",
-                if new_value {
-                    "Added to favorites"
+                &if new_value {
+                    t("Added to favorites")
                 } else {
-                    "Removed from favorites"
+                    t("Removed from favorites")
                 },
             );
         });
@@ -6639,7 +6678,7 @@ fn main() {
                 } else {
                     st.articles.len() as i64
                 };
-                frame_s.set_status_text(&format!("{n} matches"), 0);
+                frame_s.set_status_text(&t("{n} matches").replace("{n}", &n.to_string()), 0);
             }
         });
         {
@@ -6683,7 +6722,7 @@ fn main() {
                 (rows, titles)
             };
             if deleted.is_empty() {
-                frame_deleted.set_status_text("No deleted articles", 0);
+                frame_deleted.set_status_text(&t("No deleted articles"), 0);
                 return;
             }
             let dlg = Dialog::builder(&frame_deleted, "Deleted Articles").build();
@@ -7002,7 +7041,7 @@ fn main() {
             }
             let providers = cfg.raw().get("providers").cloned();
             let Some(providers) = providers else {
-                frame_sync.set_status_text("No providers configured", 0);
+                frame_sync.set_status_text(&t("No providers configured"), 0);
                 return;
             };
             let get = |obj: &serde_json::Value, key: &str| -> String {
@@ -7113,9 +7152,13 @@ fn main() {
                 }
             }
             if started == 0 {
-                frame_sync.set_status_text("No providers configured", 0);
+                frame_sync.set_status_text(&t("No providers configured"), 0);
             } else {
-                frame_sync.set_status_text(&format!("Syncing {started} provider(s)..."), 0);
+                frame_sync.set_status_text(
+                    &t("Syncing {started} provider(s)...")
+                        .replace("{started}", &started.to_string()),
+                    0,
+                );
             }
         });
 
@@ -7132,12 +7175,12 @@ fn main() {
                     .and_then(|i| st.articles.get(i))
                     .cloned()
                 else {
-                    frame_hist.set_status_text("No article selected", 0);
+                    frame_hist.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 let Some(db) = st.db.as_ref() else { return };
                 if db.count_article_versions(&article.id).unwrap_or(0) == 0 {
-                    frame_hist.set_status_text("No change history for this article", 0);
+                    frame_hist.set_status_text(&t("No change history for this article"), 0);
                     return;
                 }
                 dialogs::show_article_history(&frame_hist, db, &article);
@@ -7159,11 +7202,11 @@ fn main() {
                 .and_then(|i| st.articles.get(i))
                 .cloned()
             else {
-                frame_ft.set_status_text("No article selected", 0);
+                frame_ft.set_status_text(&t("No article selected"), 0);
                 return;
             };
             if article.url.is_empty() {
-                frame_ft.set_status_text("Article has no link", 0);
+                frame_ft.set_status_text(&t("Article has no link"), 0);
                 return;
             }
             // The stored body is the extraction fallback and
@@ -7196,7 +7239,10 @@ fn main() {
                         &text,
                     ),
                 );
-                frame_ft.set_status_text(&format!("Full text ({source}, cached)"), 0);
+                frame_ft.set_status_text(
+                    &t("Full text ({source}, cached)").replace("{source}", source),
+                    0,
+                );
                 return;
             }
             if st
@@ -7216,7 +7262,7 @@ fn main() {
                 url: article.url.clone(),
                 generation: st.reader_generation,
             };
-            frame_ft.set_status_text("Fetching full text...", 0);
+            frame_ft.set_status_text(&t("Fetching full text..."), 0);
             let tx = tx_ft.clone();
             let url = article.url.clone();
             let article_feed = article.feed_id.clone();
@@ -7300,7 +7346,7 @@ fn main() {
         let act_translate: Rc<dyn Fn()> = Rc::new(move || {
             let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
             if !cfg.get_bool("translation_enabled", false) {
-                frame_tl.set_status_text("Translation is disabled — enable it in Settings", 0);
+                frame_tl.set_status_text(&t("Translation is disabled — enable it in Settings"), 0);
                 return;
             }
             let (article, text) = {
@@ -7310,7 +7356,7 @@ fn main() {
                     .and_then(|i| st.articles.get(i))
                     .cloned()
                 else {
-                    frame_tl.set_status_text("No article selected", 0);
+                    frame_tl.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 let shown = reader.get_value();
@@ -7326,7 +7372,7 @@ fn main() {
                 (article, text)
             };
             if text.trim().is_empty() {
-                frame_tl.set_status_text("Nothing to translate", 0);
+                frame_tl.set_status_text(&t("Nothing to translate"), 0);
                 return;
             }
             // Normalize the configured target to a BCP-47 tag
@@ -7342,10 +7388,10 @@ fn main() {
             let detected = blindrss_core::translate::detect_language(&text);
             let target_primary = target.split('-').next().unwrap_or("en");
             if !detected.is_empty() && detected == target_primary {
-                frame_tl.set_status_text("Article is already in the target language", 0);
+                frame_tl.set_status_text(&t("Article is already in the target language"), 0);
                 return;
             }
-            frame_tl.set_status_text("Translating...", 0);
+            frame_tl.set_status_text(&t("Translating..."), 0);
             // The result is applied only under this exact
             // identity (Audit 8 O08): same article, same
             // reader generation, same provider/language/model
@@ -7383,7 +7429,7 @@ fn main() {
             }
             let indices = selected_article_indices(&list_tr, &st);
             if indices.is_empty() {
-                frame_tr.set_status_text("No article selected", 0);
+                frame_tr.set_status_text(&t("No article selected"), 0);
                 return;
             }
             let articles: Vec<Article> = indices.iter().map(|&i| st.articles[i].clone()).collect();
@@ -7396,14 +7442,15 @@ fn main() {
             }
             refill_articles(&mut st, &list_tr);
             frame_tr.set_status_text(
-                &format!(
-                    "Marked {} article(s) {}",
-                    articles.len(),
-                    if new_state { "read" } else { "unread" }
-                ),
+                &t("Marked {count} article(s) {state}")
+                    .replace("{count}", &articles.len().to_string())
+                    .replace("{state}", &if new_state { t("read") } else { t("unread") }),
                 0,
             );
-            announce("status_toggle", if new_state { "Read" } else { "Unread" });
+            announce(
+                "status_toggle",
+                &if new_state { t("Read") } else { t("Unread") },
+            );
             drop(st);
             for article in articles {
                 propagate_read_state(&article, new_state);
@@ -7493,7 +7540,7 @@ fn main() {
             let mut st = state_ef.borrow_mut();
             rebuild_tree(&mut st, &tree_ef);
             refill_articles(&mut st, &list_ef);
-            frame_ef.set_status_text("Feed updated", 0);
+            frame_ef.set_status_text(&t("Feed updated"), 0);
         });
 
         // (Rename Category went away with the button panel,
@@ -7519,7 +7566,10 @@ fn main() {
                 return;
             };
             if is_protected_uncategorized(Some(&category)) {
-                frame_ec.set_status_text("The Uncategorized folder cannot be renamed or moved.", 0);
+                frame_ec.set_status_text(
+                    &t("The Uncategorized folder cannot be renamed or moved."),
+                    0,
+                );
                 return;
             }
             if !db_ok {
@@ -7566,7 +7616,7 @@ fn main() {
                     } else {
                         drop(st);
                         frame_ec.set_status_text(
-                            "Category could not be moved (name taken at the destination)",
+                            &t("Category could not be moved (name taken at the destination)"),
                             0,
                         );
                         return;
@@ -7583,7 +7633,7 @@ fn main() {
             let mut st = state_ec.borrow_mut();
             rebuild_tree(&mut st, &tree_ec);
             refill_articles(&mut st, &list_ec);
-            frame_ec.set_status_text("Category updated", 0);
+            frame_ec.set_status_text(&t("Category updated"), 0);
         });
 
         // Set Feed Category: prompt (blank = uncategorized); a new
@@ -7645,7 +7695,7 @@ fn main() {
             let mut st = state_sc.borrow_mut();
             rebuild_tree(&mut st, &tree_sc);
             refill_articles(&mut st, &list_sc);
-            frame_sc.set_status_text("Feed category set", 0);
+            frame_sc.set_status_text(&t("Feed category set"), 0);
         });
 
         // Resolve media and its request headers on a worker.
@@ -7677,7 +7727,7 @@ fn main() {
                 st.pending_play = Some(article.clone());
                 st.pending_play_gen = pgen;
             }
-            frame_pm.set_status_text("Finding playable media...", 0);
+            frame_pm.set_status_text(&t("Finding playable media..."), 0);
             let tx = tx_pm.clone();
             let id = article.id.clone();
             let path = db_path();
@@ -7725,7 +7775,7 @@ fn main() {
                     .and_then(|i| st.articles.get(i))
                     .cloned()
                 else {
-                    frame_pl.set_status_text("No article selected", 0);
+                    frame_pl.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 drop(st);
@@ -7786,7 +7836,7 @@ fn main() {
             } else if !article.url.is_empty() {
                 open_article_link(&frame_act, &article.url);
             } else {
-                frame_act.set_status_text("Article has no media or link", 0);
+                frame_act.set_status_text(&t("Article has no media or link"), 0);
             }
         });
         // Notification activation (Audit 8 B09, Python's
@@ -7844,7 +7894,7 @@ fn main() {
                     .and_then(|i| st.articles.get(i))
                     .cloned()
                 else {
-                    frame_aa.set_status_text("No article selected", 0);
+                    frame_aa.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 drop(st);
@@ -7876,7 +7926,7 @@ fn main() {
             }
             rebuild_tree(&mut st, &tree_nsf);
             refill_articles(&mut st, &list_nsf);
-            frame_nsf.set_status_text("Smart folder created", 0);
+            frame_nsf.set_status_text(&t("Smart folder created"), 0);
             restore_focus(&st, &tree_nsf, &list_nsf);
         });
 
@@ -7896,7 +7946,7 @@ fn main() {
                     .filter(|s| !s.is_empty())
                     .map(|s| s.to_string())
                 else {
-                    frame_esf.set_status_text("Select a smart folder in the tree first", 0);
+                    frame_esf.set_status_text(&t("Select a smart folder in the tree first"), 0);
                     return;
                 };
                 st.db.as_ref().and_then(|db| {
@@ -7925,7 +7975,7 @@ fn main() {
             }
             rebuild_tree(&mut st, &tree_esf);
             refill_articles(&mut st, &list_esf);
-            frame_esf.set_status_text("Smart folder updated", 0);
+            frame_esf.set_status_text(&t("Smart folder updated"), 0);
             restore_focus(&st, &tree_esf, &list_esf);
         });
 
@@ -8096,7 +8146,7 @@ fn main() {
             // search phrases and mailto:/magnet: do not.
             let url = blindrss_core::media_url::normalize_media_url(url.trim());
             if url.is_empty() {
-                frame_om.set_status_text("That does not look like a media URL", 0);
+                frame_om.set_status_text(&t("That does not look like a media URL"), 0);
                 return;
             }
             let article = blindrss_core::Article {
@@ -8166,7 +8216,7 @@ fn main() {
                             st.pending_play = Some(article.clone());
                             st.pending_play_gen = pgen;
                         }
-                        frame_vs.set_status_text("Loading...", 0);
+                        frame_vs.set_status_text(&t("Loading..."), 0);
                         let tx = tx_vs.clone();
                         let path = db_path();
                         std::thread::spawn(move || {
@@ -8204,10 +8254,14 @@ fn main() {
                             _ => result.best_subscribe_url().unwrap_or("").to_string(),
                         };
                         if target.is_empty() {
-                            frame_vs.set_status_text("That result has no subscription target", 0);
+                            frame_vs
+                                .set_status_text(&t("That result has no subscription target"), 0);
                             return;
                         }
-                        frame_vs.set_status_text(&format!("Adding {target}..."), 0);
+                        frame_vs.set_status_text(
+                            &t("Adding {target}...").replace("{target}", &target.to_string()),
+                            0,
+                        );
                         spawn_subscribe(&tx_vs, &target, None);
                     }
                     _ => {}
@@ -8245,7 +8299,7 @@ fn main() {
                 .and_then(|i| st.articles.get(i))
                 .cloned()
             else {
-                frame_aw.set_status_text("No article selected", 0);
+                frame_aw.set_status_text(&t("No article selected"), 0);
                 return;
             };
             let body = reader.get_value();
@@ -8289,7 +8343,7 @@ fn main() {
             };
             restore_focus(&state_pa.borrow(), &tree_pa, &list_pa);
             let Some(feed) = feed else { return };
-            frame_pa.set_status_text("Rescanning archive...", 0);
+            frame_pa.set_status_text(&t("Rescanning archive..."), 0);
             let tx = tx_pa.clone();
             std::thread::spawn(move || {
                 let result = Db::open(&db_path())
@@ -8330,7 +8384,7 @@ fn main() {
                 st.pending_queue = Some((stubs, index));
                 st.pending_play_gen = pgen;
             }
-            frame_qp.set_status_text("Loading queue entry...", 0);
+            frame_qp.set_status_text(&t("Loading queue entry..."), 0);
             let tx = tx_qp.clone();
             let path = db_path();
             std::thread::spawn(move || {
@@ -8365,7 +8419,7 @@ fn main() {
                     .cloned()
             };
             let Some(article) = article else {
-                frame_tq.set_status_text("No article selected", 0);
+                frame_tq.set_status_text(&t("No article selected"), 0);
                 return;
             };
             let mut entries = dialogs::load_queue(&config_path());
@@ -8374,7 +8428,7 @@ fn main() {
             }) {
                 entries.remove(pos);
                 dialogs::save_queue(&config_path(), &entries);
-                frame_tq.set_status_text("Removed from play queue", 0);
+                frame_tq.set_status_text(&t("Removed from play queue"), 0);
                 return;
             }
             let media_url = article
@@ -8399,7 +8453,7 @@ fn main() {
                 "feed_title": feed_title,
             }));
             dialogs::save_queue(&config_path(), &entries);
-            frame_tq.set_status_text("Added to play queue", 0);
+            frame_tq.set_status_text(&t("Added to play queue"), 0);
         });
 
         // Play Queue dialog (Article menu / queue.open).
@@ -8438,7 +8492,7 @@ fn main() {
             if next >= 0 && next < len {
                 play_q2(next as usize);
             } else {
-                frame_qn.set_status_text("No next queue entry", 0);
+                frame_qn.set_status_text(&t("No next queue entry"), 0);
             }
         });
         let play_q3 = act_play_queue_index.clone();
@@ -8450,7 +8504,7 @@ fn main() {
             if prev >= 0 {
                 play_q3(prev as usize);
             } else {
-                frame_qv.set_status_text("No previous queue entry", 0);
+                frame_qv.set_status_text(&t("No previous queue entry"), 0);
             }
         });
 
@@ -8470,11 +8524,11 @@ fn main() {
             {
                 let st = state_fs.borrow();
                 if st.feeds.iter().any(|f| f.url == url) {
-                    frame_fs.set_status_text("That feed is already subscribed", 0);
+                    frame_fs.set_status_text(&t("That feed is already subscribed"), 0);
                     return;
                 }
             }
-            frame_fs.set_status_text(&format!("Adding {url}..."), 0);
+            frame_fs.set_status_text(&t("Adding {url}...").replace("{url}", &url.to_string()), 0);
             // The one provider-aware subscribe action
             // (Audit 8 G09): a hosted provider subscribes
             // on the server, not just locally.
@@ -8507,7 +8561,10 @@ fn main() {
             if url.is_empty() {
                 return;
             }
-            frame_dp.set_status_text(&format!("Detecting feeds on {url}..."), 0);
+            frame_dp.set_status_text(
+                &t("Detecting feeds on {url}...").replace("{url}", &url.to_string()),
+                0,
+            );
             let tx = tx_dp.clone();
             std::thread::spawn(move || {
                 let result = blindrss_core::discovery::detect_page_feeds(&url);
@@ -8541,7 +8598,7 @@ fn main() {
                 .filter(|s| !s.is_empty())
                 .map(|s| s.to_string())
             else {
-                frame_dsf.set_status_text("Select a smart folder in the tree first", 0);
+                frame_dsf.set_status_text(&t("Select a smart folder in the tree first"), 0);
                 return;
             };
             if let Some(db) = &st.db {
@@ -8550,7 +8607,7 @@ fn main() {
             st.selected_feed = None;
             rebuild_tree(&mut st, &tree_dsf);
             refill_articles(&mut st, &list_dsf);
-            frame_dsf.set_status_text("Smart folder deleted", 0);
+            frame_dsf.set_status_text(&t("Smart folder deleted"), 0);
         });
 
         // Download: the selected article's media (direct) or page
@@ -8573,12 +8630,13 @@ fn main() {
                         .collect()
                 };
                 if articles.is_empty() {
-                    frame.set_status_text("No article selected", 0);
+                    frame.set_status_text(&t("No article selected"), 0);
                     return;
                 }
                 let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
                 if !cfg.get_bool("downloads_enabled", false) {
-                    frame.set_status_text("Downloads are disabled — enable them in Settings", 0);
+                    frame
+                        .set_status_text(&t("Downloads are disabled — enable them in Settings"), 0);
                     return;
                 }
                 let format = if choose_format {
@@ -8623,7 +8681,7 @@ fn main() {
                         .map(|f| (f.id.clone(), f.title.clone()))
                         .collect()
                 };
-                frame.set_status_text("Downloading...", 0);
+                frame.set_status_text(&t("Downloading..."), 0);
                 let tx = tx.clone();
                 std::thread::spawn(move || {
                     for article in articles {
@@ -8712,7 +8770,7 @@ fn main() {
                 return;
             }
             let Some(path) = dlg.get_path() else { return };
-            frame_to.set_status_text("Reading YouTube Takeout...", 0);
+            frame_to.set_status_text(&t("Reading YouTube Takeout..."), 0);
             let tx = tx_to.clone();
             std::thread::spawn(move || {
                 let result = (|| {
@@ -8745,7 +8803,7 @@ fn main() {
                 tell_no_feed_selected(&frame_ar);
                 return;
             };
-            frame_ar.set_status_text("Rescanning archive...", 0);
+            frame_ar.set_status_text(&t("Rescanning archive..."), 0);
             let tx = tx_ar.clone();
             std::thread::spawn(move || {
                 let result = Db::open(&db_path())
@@ -8774,10 +8832,10 @@ fn main() {
                     .cloned()
             };
             let Some(article) = article else {
-                frame_cast.set_status_text("No article selected", 0);
+                frame_cast.set_status_text(&t("No article selected"), 0);
                 return;
             };
-            frame_cast.set_status_text("Looking for cast devices...", 0);
+            frame_cast.set_status_text(&t("Looking for cast devices..."), 0);
             let tx = tx_cast.clone();
             let path = path.clone();
             std::thread::spawn(move || {
@@ -8849,9 +8907,9 @@ fn main() {
             {
                 Some(flag) => {
                     flag.store(true, std::sync::atomic::Ordering::Relaxed);
-                    frame_sac.set_status_text("AirPlay cast stopping", 0);
+                    frame_sac.set_status_text(&t("AirPlay cast stopping"), 0);
                 }
-                None => frame_sac.set_status_text("No AirPlay cast is running", 0),
+                None => frame_sac.set_status_text(&t("No AirPlay cast is running"), 0),
             }
         });
 
@@ -8877,7 +8935,7 @@ fn main() {
                 // of a large library must not block the UI) and
                 // reports through the drain, where the completion
                 // message carries the sensitive-data notice.
-                frame_bk.set_status_text("Backing up data...", 0);
+                frame_bk.set_status_text(&t("Backing up data..."), 0);
                 let tx_bk = tx_bk.clone();
                 std::thread::spawn(move || {
                     let dest = PathBuf::from(&path);
@@ -8913,10 +8971,10 @@ fn main() {
                 // rss.db live under the open connection is unsafe.
                 match blindrss_core::maintenance::stage_restore(&PathBuf::from(&path), &data_dir())
                 {
-                    Ok(()) => {
-                        frame_rs.set_status_text("Restore staged — restart BlindRSS to apply it", 0)
-                    }
-                    Err(e) => frame_rs.set_status_text(&format!("Restore: {e}"), 0),
+                    Ok(()) => frame_rs
+                        .set_status_text(&t("Restore staged — restart BlindRSS to apply it"), 0),
+                    Err(e) => frame_rs
+                        .set_status_text(&t("Restore: {e}").replace("{e}", &e.to_string()), 0),
                 }
             }
         });
@@ -8928,17 +8986,23 @@ fn main() {
             let Some(days) = blindrss_core::retention::retention_days(
                 cfg.get_str("article_retention", "unlimited"),
             ) else {
-                frame_pr.set_status_text("Article retention is unlimited — nothing to prune", 0);
+                frame_pr
+                    .set_status_text(&t("Article retention is unlimited — nothing to prune"), 0);
                 return;
             };
             let mut st = state_pr.borrow_mut();
             match st.db.as_ref().map(|db| db.prune_old_articles(days)) {
                 Some(Ok(n)) => {
                     refill_articles(&mut st, &list_pr);
-                    frame_pr.set_status_text(&format!("Pruned {n} old article(s)"), 0);
+                    frame_pr.set_status_text(
+                        &t("Pruned {n} old article(s)").replace("{n}", &n.to_string()),
+                        0,
+                    );
                 }
-                Some(Err(e)) => frame_pr.set_status_text(&format!("Prune: {e}"), 0),
-                None => frame_pr.set_status_text("No database", 0),
+                Some(Err(e)) => {
+                    frame_pr.set_status_text(&t("Prune: {e}").replace("{e}", &e.to_string()), 0)
+                }
+                None => frame_pr.set_status_text(&t("No database"), 0),
             }
         });
         // Check for Updates (Tools menu + Settings): ship-shape
@@ -9084,11 +9148,13 @@ fn main() {
                     Ok(db) => {
                         st.feeds = db.feeds().unwrap_or_default();
                         st.db = Some(db);
-                        frame_set.set_status_text("Account changed; refresh to sync its feeds", 0);
+                        frame_set
+                            .set_status_text(&t("Account changed; refresh to sync its feeds"), 0);
                     }
-                    Err(e) => {
-                        frame_set.set_status_text(&format!("Could not open account cache: {e}"), 0)
-                    }
+                    Err(e) => frame_set.set_status_text(
+                        &t("Could not open account cache: {e}").replace("{e}", &e.to_string()),
+                        0,
+                    ),
                 }
                 reader.clear();
                 rebuild_tree(&mut st, &tree_set);
@@ -9131,7 +9197,7 @@ fn main() {
                                 md.show_modal();
                             } else {
                                 frame_set.set_status_text(
-                                    "That hotkey combination is not usable; keeping the current one",
+                                    &t("That hotkey combination is not usable; keeping the current one"),
                                     0,
                                 );
                             }
@@ -9233,11 +9299,11 @@ fn main() {
             {
                 let st = state_add.borrow();
                 if category.trim().is_empty() && st.feeds.iter().any(|f| f.url == url) {
-                    frame_add.set_status_text("That feed is already subscribed", 0);
+                    frame_add.set_status_text(&t("That feed is already subscribed"), 0);
                     return;
                 }
             }
-            frame_add.set_status_text(&format!("Adding {url}..."), 0);
+            frame_add.set_status_text(&t("Adding {url}...").replace("{url}", &url.to_string()), 0);
             // The one provider-aware subscribe action
             // (Audit 8 G09).
             spawn_subscribe(&tx_add, &url, Some(category));
@@ -9300,7 +9366,10 @@ fn main() {
             st.selected_feed = None;
             rebuild_tree(&mut st, &tree);
             refill_articles(&mut st, &list);
-            frame_rm.set_status_text(&format!("Removed {}", feed.title), 0);
+            frame_rm.set_status_text(
+                &t("Removed {title}").replace("{title}", &feed.title.to_string()),
+                0,
+            );
         });
 
         // OPML import/export. Import routes through the
@@ -9324,7 +9393,7 @@ fn main() {
                 return;
             }
             let Some(path) = dlg.get_path() else { return };
-            frame_imp.set_status_text("Importing OPML...", 0);
+            frame_imp.set_status_text(&t("Importing OPML..."), 0);
             let tx = tx_imp.clone();
             std::thread::spawn(move || {
                 let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
@@ -9353,10 +9422,17 @@ fn main() {
             let Some(db) = st.db.as_ref() else { return };
             match blindrss_core::opml::export_opml(db) {
                 Ok(xml) => match std::fs::write(&path, xml) {
-                    Ok(()) => frame_exp.set_status_text(&format!("Exported to {path}"), 0),
-                    Err(e) => frame_exp.set_status_text(&format!("Could not write file: {e}"), 0),
+                    Ok(()) => frame_exp.set_status_text(
+                        &t("Exported to {path}").replace("{path}", &path.to_string()),
+                        0,
+                    ),
+                    Err(e) => frame_exp.set_status_text(
+                        &t("Could not write file: {e}").replace("{e}", &e.to_string()),
+                        0,
+                    ),
                 },
-                Err(e) => frame_exp.set_status_text(&format!("Export failed: {e}"), 0),
+                Err(e) => frame_exp
+                    .set_status_text(&t("Export failed: {e}").replace("{e}", &e.to_string()), 0),
             }
         });
 
@@ -9419,10 +9495,10 @@ fn main() {
                     .collect();
                 let text = parts.join(if kind == "text" { "\n\n---\n\n" } else { "\n" });
                 if text.is_empty() {
-                    frame.set_status_text("No selected article content to copy", 0);
+                    frame.set_status_text(&t("No selected article content to copy"), 0);
                 } else {
                     let ok = copy_to_clipboard(&text);
-                    frame.set_status_text(if ok { "Copied" } else { "Copy failed" }, 0);
+                    frame.set_status_text(&if ok { t("Copied") } else { t("Copy failed") }, 0);
                 }
             })
         };
@@ -9463,11 +9539,18 @@ fn main() {
                 .as_ref()
                 .and_then(|id| st.feeds.iter().find(|f| &f.id == id))
             else {
-                frame_cf.set_status_text("No feed selected", 0);
+                frame_cf.set_status_text(&t("No feed selected"), 0);
                 return;
             };
             let ok = copy_to_clipboard(&feed.url);
-            frame_cf.set_status_text(if ok { "Feed URL copied" } else { "Copy failed" }, 0);
+            frame_cf.set_status_text(
+                &if ok {
+                    t("Feed URL copied")
+                } else {
+                    t("Copy failed")
+                },
+                0,
+            );
         });
 
         // Stop Refresh: cooperative cancel the worker checks
@@ -9487,9 +9570,9 @@ fn main() {
                 if st.refreshing {
                     st.cancel_refresh
                         .store(true, std::sync::atomic::Ordering::Relaxed);
-                    frame_sr.set_status_text("Stopping refresh...", 0);
+                    frame_sr.set_status_text(&t("Stopping refresh..."), 0);
                 } else {
-                    frame_sr.set_status_text("Automatic refresh paused", 0);
+                    frame_sr.set_status_text(&t("Automatic refresh paused"), 0);
                 }
             })
         };
@@ -9512,7 +9595,7 @@ fn main() {
                     };
                     let feeds = feeds_in_category(&st.feeds, &path);
                     if feeds.is_empty() {
-                        frame_rc.set_status_text("No feeds in that category", 0);
+                        frame_rc.set_status_text(&t("No feeds in that category"), 0);
                         return;
                     }
                     st.refresh_paused_until = None;
@@ -9531,8 +9614,11 @@ fn main() {
                     )
                 };
                 let (feeds, cancel, stopped, path) = work;
-                frame_rc.set_status_text(&format!("Refreshing category: {path}..."), 0);
-                announce("start_update", "Refresh Feeds");
+                frame_rc.set_status_text(
+                    &t("Refreshing category: {path}...").replace("{path}", &path.to_string()),
+                    0,
+                );
+                announce("start_update", &t("Refresh Feeds"));
                 spawn_refresh(feeds, tx_rc.clone(), cancel, stopped, true);
             })
         };
@@ -9572,10 +9658,14 @@ fn main() {
                         st.selected_feed = Some(format!("cat:{full}"));
                         rebuild_tree(&mut st, &tree);
                         refill_articles(&mut st, &list);
-                        frame_ac.set_status_text(&format!("Category {full} created"), 0);
+                        frame_ac.set_status_text(
+                            &t("Category {full} created").replace("{full}", &full.to_string()),
+                            0,
+                        );
                     }
-                    Some(Err(e)) => frame_ac.set_status_text(&format!("New category: {e}"), 0),
-                    None => frame_ac.set_status_text("No database", 0),
+                    Some(Err(e)) => frame_ac
+                        .set_status_text(&t("New category: {e}").replace("{e}", &e.to_string()), 0),
+                    None => frame_ac.set_status_text(&t("No database"), 0),
                 }
             })
         };
@@ -9657,14 +9747,20 @@ fn main() {
                             .unwrap_or_default();
                         rebuild_tree(&mut st, &tree);
                         refill_articles(&mut st, &list);
-                        frame_dc.set_status_text(&format!("Category {path} deleted"), 0);
+                        frame_dc.set_status_text(
+                            &t("Category {path} deleted").replace("{path}", &path.to_string()),
+                            0,
+                        );
                     }
                     Some(Ok(false)) => frame_dc.set_status_text(
-                        "Category not deleted (missing, or a name collision blocks it)",
+                        &t("Category not deleted (missing, or a name collision blocks it)"),
                         0,
                     ),
-                    Some(Err(e)) => frame_dc.set_status_text(&format!("Delete category: {e}"), 0),
-                    None => frame_dc.set_status_text("No database", 0),
+                    Some(Err(e)) => frame_dc.set_status_text(
+                        &t("Delete category: {e}").replace("{e}", &e.to_string()),
+                        0,
+                    ),
+                    None => frame_dc.set_status_text(&t("No database"), 0),
                 }
             })
         };
@@ -9692,10 +9788,10 @@ fn main() {
                 let excluded = notification_excluded_ids(&cfg).contains(&feed_id);
                 set_notification_excluded(&feed_id, !excluded);
                 frame_nt.set_status_text(
-                    if excluded {
-                        "Notifications on for this feed"
+                    &if excluded {
+                        t("Notifications on for this feed")
                     } else {
-                        "Notifications off for this feed"
+                        t("Notifications off for this feed")
                     },
                     0,
                 );
@@ -9725,10 +9821,10 @@ fn main() {
                     tell_no_feed_selected(&frame_ia);
                 } else if done {
                     frame_ia.set_status_text(
-                        match mode {
-                            None => "Image alt text: using the global setting for this feed",
-                            Some(true) => "Image alt text: always for this feed",
-                            Some(false) => "Image alt text: never for this feed",
+                        &match mode {
+                            None => t("Image alt text: using the global setting for this feed"),
+                            Some(true) => t("Image alt text: always for this feed"),
+                            Some(false) => t("Image alt text: never for this feed"),
                         },
                         0,
                     );
@@ -9861,8 +9957,12 @@ fn main() {
                 st.selected_feed = None;
                 rebuild_tree(&mut st, &tree);
                 refill_articles(&mut st, &list);
-                frame_df
-                    .set_status_text(&format!("Category {path} and its {n} feed(s) deleted"), 0);
+                frame_df.set_status_text(
+                    &t("Category {path} and its {n} feed(s) deleted")
+                        .replace("{path}", &path.to_string())
+                        .replace("{n}", &n.to_string()),
+                    0,
+                );
             })
         };
 
@@ -9897,12 +9997,15 @@ fn main() {
                     blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
                 let show = !cfg.get_bool("full_text_rich_view", false);
                 if show && rich_view.is_none() {
-                    frame.set_status_text("HTML reader is unavailable on this system", 0);
+                    frame.set_status_text(&t("HTML reader is unavailable on this system"), 0);
                     return;
                 }
                 cfg.set_path("full_text_rich_view", serde_json::json!(show));
                 if let Err(e) = cfg.save(&config_path()) {
-                    frame.set_status_text(&format!("Could not save reader mode: {e}"), 0);
+                    frame.set_status_text(
+                        &t("Could not save reader mode: {e}").replace("{e}", &e.to_string()),
+                        0,
+                    );
                     return;
                 }
                 // Focus follows the reading pane across the swap:
@@ -9974,7 +10077,7 @@ fn main() {
                     .and_then(|i| st.articles.get(i))
                     .cloned()
                 else {
-                    frame_vd.set_status_text("No article selected", 0);
+                    frame_vd.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 // The description view falls back to the body;
@@ -10025,7 +10128,7 @@ fn main() {
                     return;
                 }
                 let Some(file) = dlg.get_path() else { return };
-                frame_ih.set_status_text("Importing OPML...", 0);
+                frame_ih.set_status_text(&t("Importing OPML..."), 0);
                 let tx = tx_ih.clone();
                 std::thread::spawn(move || {
                     let cfg =
@@ -10051,13 +10154,16 @@ fn main() {
                 };
                 let (feeds, path) = work;
                 if feeds.is_empty() {
-                    frame_ec.set_status_text("No feeds in that category", 0);
+                    frame_ec.set_status_text(&t("No feeds in that category"), 0);
                     return;
                 }
                 let xml = match blindrss_core::opml::export_opml_feeds(&feeds) {
                     Ok(x) => x,
                     Err(e) => {
-                        frame_ec.set_status_text(&format!("Export failed: {e}"), 0);
+                        frame_ec.set_status_text(
+                            &t("Export failed: {e}").replace("{e}", &e.to_string()),
+                            0,
+                        );
                         return;
                     }
                 };
@@ -10073,8 +10179,16 @@ fn main() {
                 }
                 let Some(file) = dlg.get_path() else { return };
                 match std::fs::write(&file, xml) {
-                    Ok(()) => frame_ec.set_status_text(&format!("Exported {} to {file}", path), 0),
-                    Err(e) => frame_ec.set_status_text(&format!("Export failed: {e}"), 0),
+                    Ok(()) => frame_ec.set_status_text(
+                        &t("Exported {path} to {file}")
+                            .replace("{path}", &path.to_string())
+                            .replace("{file}", &file.to_string()),
+                        0,
+                    ),
+                    Err(e) => frame_ec.set_status_text(
+                        &t("Export failed: {e}").replace("{e}", &e.to_string()),
+                        0,
+                    ),
                 }
             })
         };
@@ -10177,10 +10291,10 @@ fn main() {
                     st.sort_ascending
                 };
                 frame_sd.set_status_text(
-                    if ascending {
-                        "Sort ascending"
+                    &if ascending {
+                        t("Sort ascending")
                     } else {
-                        "Sort descending"
+                        t("Sort descending")
                     },
                     0,
                 );
@@ -10238,8 +10352,8 @@ fn main() {
                         .map(|(_, y)| reader.get_line_text(y))
                         .unwrap_or_default();
                     let line = line.trim();
-                    frame.set_status_text(&format!("Found: {line}"), 0);
-                    announce("general", &format!("Found: {line}"));
+                    frame.set_status_text(&t("Found: {line}").replace("{line}", line), 0);
+                    announce("general", &t("Found: {line}").replace("{line}", line));
                     true
                 }
                 None => {
@@ -10363,7 +10477,10 @@ fn main() {
         let player_cmd = move |cmd: &'static str, label: &'static str| -> Rc<dyn Fn()> {
             Rc::new(move || {
                 if !player::dispatch_command(cmd) {
-                    frame_pc.set_status_text(&format!("{label}: no player is open"), 0);
+                    frame_pc.set_status_text(
+                        &t("{label}: no player is open").replace("{label}", label),
+                        0,
+                    );
                 }
             })
         };
@@ -10430,7 +10547,7 @@ fn main() {
                 }
                 let indices = selected_article_indices(&list_ms, &st);
                 if indices.is_empty() {
-                    frame_ms.set_status_text("No article selected", 0);
+                    frame_ms.set_status_text(&t("No article selected"), 0);
                     return;
                 }
                 let articles: Vec<Article> =
@@ -10443,11 +10560,9 @@ fn main() {
                 }
                 refill_articles(&mut st, &list_ms);
                 frame_ms.set_status_text(
-                    &format!(
-                        "Marked {} article(s) {}",
-                        articles.len(),
-                        if read { "read" } else { "unread" }
-                    ),
+                    &t("Marked {count} article(s) {state}")
+                        .replace("{count}", &articles.len().to_string())
+                        .replace("{state}", &if read { t("read") } else { t("unread") }),
                     0,
                 );
                 drop(st);
@@ -10514,11 +10629,13 @@ fn main() {
                     dialogs::save_queue(&config_path(), &entries);
                 }
                 frame_qs.set_status_text(
-                    &format!(
-                        "{} {changed} article(s) {} the play queue",
-                        if add { "Added" } else { "Removed" },
-                        if add { "to" } else { "from" }
-                    ),
+                    &if add {
+                        t("Added {count} article(s) to the play queue")
+                            .replace("{count}", &changed.to_string())
+                    } else {
+                        t("Removed {count} article(s) from the play queue")
+                            .replace("{count}", &changed.to_string())
+                    },
                     0,
                 );
             })
@@ -10540,18 +10657,18 @@ fn main() {
                         .cloned()
                 };
                 let Some(article) = article else {
-                    frame_da.set_status_text("No article selected", 0);
+                    frame_da.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 if article.media_url.as_deref().is_some_and(|u| !u.is_empty()) {
-                    frame_da.set_status_text("Article already has media", 0);
+                    frame_da.set_status_text(&t("Article already has media"), 0);
                     return;
                 }
                 if article.url.is_empty() {
-                    frame_da.set_status_text("Article has no link to scan", 0);
+                    frame_da.set_status_text(&t("Article has no link to scan"), 0);
                     return;
                 }
-                frame_da.set_status_text("Scanning for audio...", 0);
+                frame_da.set_status_text(&t("Scanning for audio..."), 0);
                 let tx = tx_da.clone();
                 std::thread::spawn(move || {
                     // Python's Detect Audio pipeline
@@ -10578,22 +10695,22 @@ fn main() {
             Rc::new(move || {
                 let st = state_ci.borrow();
                 let Some(article) = st.selected_article.and_then(|i| st.articles.get(i)) else {
-                    frame_ci.set_status_text("No article selected", 0);
+                    frame_ci.set_status_text(&t("No article selected"), 0);
                     return;
                 };
                 match first_image_url(article.content.as_deref()) {
                     Some(url) => {
                         let ok = copy_to_clipboard(&url);
                         frame_ci.set_status_text(
-                            if ok {
-                                "Image link copied"
+                            &if ok {
+                                t("Image link copied")
                             } else {
-                                "Copy failed"
+                                t("Copy failed")
                             },
                             0,
                         );
                     }
-                    None => frame_ci.set_status_text("No image in this article", 0),
+                    None => frame_ci.set_status_text(&t("No image in this article"), 0),
                 }
             })
         };
@@ -10623,9 +10740,10 @@ fn main() {
                             st.feeds = db.feeds().unwrap_or_default();
                         }
                         rebuild_tree(&mut st, &tree_rt);
-                        frame_rt.set_status_text("Feed title reset", 0);
+                        frame_rt.set_status_text(&t("Feed title reset"), 0);
                     }
-                    Err(e) => frame_rt.set_status_text(&format!("Reset title: {e}"), 0),
+                    Err(e) => frame_rt
+                        .set_status_text(&t("Reset title: {e}").replace("{e}", &e.to_string()), 0),
                 }
             })
         };
@@ -10645,34 +10763,38 @@ fn main() {
         let file_menu = Menu::builder()
             .append_item(
                 M_OPEN_ARTICLE,
-                "&Open Article...",
-                "Fetch and read a web article by URL",
+                &t("&Open Article..."),
+                &t("Fetch and read a web article by URL"),
             )
             .append_item(
                 M_OPEN_MEDIA,
-                "Open Media &URL...",
-                "Play a media URL in the player",
+                &t("Open Media &URL..."),
+                &t("Play a media URL in the player"),
             )
             .append_item(
                 M_MARKALL,
-                "Mark All Items as &Read",
-                "Mark every shown article read",
+                &t("Mark All Items as &Read"),
+                &t("Mark every shown article read"),
             )
             .append_separator()
-            .append_item(M_ADD_CAT, "Add &Category", "Add a new category")
+            .append_item(M_ADD_CAT, &t("Add &Category"), &t("Add a new category"))
             .append_item(
                 M_DEL_CAT,
-                "Remove C&ategory",
-                "Remove the selected category (feeds move up)",
+                &t("Remove C&ategory"),
+                &t("Remove the selected category (feeds move up)"),
             )
             .append_separator()
-            .append_item(M_BACKUP, "&Back Up Data...", "Save a backup ZIP")
-            .append_item(M_RESTORE, "&Restore Data...", "Restore from a backup ZIP")
+            .append_item(M_BACKUP, &t("&Back Up Data..."), &t("Save a backup ZIP"))
+            .append_item(
+                M_RESTORE,
+                &t("&Restore Data..."),
+                &t("Restore from a backup ZIP"),
+            )
             .append_separator()
             .append_item(
                 M_PERSISTENT,
-                "Configure &Persistent Search...",
-                "Saved searches across all articles",
+                &t("Configure &Persistent Search..."),
+                &t("Saved searches across all articles"),
             );
         // Add Shortcuts (Batch 42): Python shows the item on
         // every platform except macOS, in File after Configure
@@ -10680,42 +10802,70 @@ fn main() {
         #[cfg(not(target_os = "macos"))]
         let file_menu = file_menu.append_item(
             M_ADD_SHORTCUTS,
-            "Add &Shortcuts...",
-            "Add BlindRSS shortcuts to the desktop, Start menu or taskbar",
+            &t("Add &Shortcuts..."),
+            &t("Add BlindRSS shortcuts to the desktop, Start menu or taskbar"),
         );
         let file_menu = file_menu
             .append_separator()
-            .append_item(M_EXIT, "E&xit", "Exit application")
+            .append_item(M_EXIT, &t("E&xit"), &t("Exit application"))
             .build();
         let edit_menu = Menu::builder()
-            .append_item(5031, "Cu&t\tCtrl+X", "Cut the selection")
-            .append_item(5032, "&Copy\tCtrl+C", "Copy the selection")
-            .append_item(5033, "&Paste\tCtrl+V", "Paste from the clipboard")
-            .append_item(5037, "Select &All\tCtrl+A", "Select all")
+            .append_item(
+                5031,
+                &format!("{}\tCtrl+X", t("Cu&t")),
+                &t("Cut the selection"),
+            )
+            .append_item(
+                5032,
+                &format!("{}\tCtrl+C", t("&Copy")),
+                &t("Copy the selection"),
+            )
+            .append_item(
+                5033,
+                &format!("{}\tCtrl+V", t("&Paste")),
+                &t("Paste from the clipboard"),
+            )
+            .append_item(
+                5037,
+                &format!("{}\tCtrl+A", t("Select &All")),
+                &t("Select all"),
+            )
             .build();
         let feeds_menu = Menu::builder()
-            .append_item(M_ADD_FEED, "&Add Feed", "Add a new RSS feed")
+            .append_item(M_ADD_FEED, &t("&Add Feed"), &t("Add a new RSS feed"))
             .append_item(
                 M_DETECT_PAGE,
-                "Detect Feeds on &Page...",
-                "Find feeds on a web page",
+                &t("Detect Feeds on &Page..."),
+                &t("Find feeds on a web page"),
             )
-            .append_item(M_REMOVE_FEED, "&Remove Feed", "Remove selected feed")
-            .append_item(M_REFRESH, "&Refresh Feeds", "Refresh all feeds")
-            .append_item(M_STOP_REFRESH, "S&top Refresh", "Stop refreshing")
+            .append_item(
+                M_REMOVE_FEED,
+                &t("&Remove Feed"),
+                &t("Remove selected feed"),
+            )
+            .append_item(M_REFRESH, &t("&Refresh Feeds"), &t("Refresh all feeds"))
+            .append_item(M_STOP_REFRESH, &t("S&top Refresh"), &t("Stop refreshing"))
             .append_item(
                 M_FEED_ERRORS,
-                "View Feed &Errors...",
-                "Feeds whose latest refresh failed",
+                &t("View Feed &Errors..."),
+                &t("Feeds whose latest refresh failed"),
             )
             .append_separator()
-            .append_item(M_IMPORT_OPML, "&Import OPML...", "Import feeds from OPML")
+            .append_item(
+                M_IMPORT_OPML,
+                &t("&Import OPML..."),
+                &t("Import feeds from OPML"),
+            )
             .append_item(
                 M_TAKEOUT,
-                "Import &YouTube Takeout...",
-                "Import subscriptions from a Takeout ZIP",
+                &t("Import &YouTube Takeout..."),
+                &t("Import subscriptions from a Takeout ZIP"),
             )
-            .append_item(M_EXPORT_OPML, "E&xport OPML...", "Export feeds to OPML")
+            .append_item(
+                M_EXPORT_OPML,
+                &t("E&xport OPML..."),
+                &t("Export feeds to OPML"),
+            )
             .build();
         // View menu (Python): Show Search Field, Rich
         // Full-Text View, Article Filter submenu, the
@@ -10726,78 +10876,82 @@ fn main() {
         let view_menu = Menu::builder()
             .append_check_item(
                 M_TOGGLE_SEARCH,
-                "Show &Search Field",
-                "Show or hide the search field",
+                &t("Show &Search Field"),
+                &t("Show or hide the search field"),
             )
             .append_check_item(
                 M_RICH_VIEW,
-                "&Rich Full-Text View",
-                "Switch the reader between plain full text and the rich HTML view",
+                &t("&Rich Full-Text View"),
+                &t("Switch the reader between plain full text and the rich HTML view"),
             )
             .build();
         {
             let filter_menu = Menu::builder()
                 .append_radio_item(
                     M_FILTER_ALL,
-                    "&All Articles",
-                    "Show read and unread articles in all views",
+                    &t("&All Articles"),
+                    &t("Show read and unread articles in all views"),
                 )
                 .append_radio_item(
                     M_FILTER_UNREAD,
-                    "&Unread Only",
-                    "Show only unread articles in all views",
+                    &t("&Unread Only"),
+                    &t("Show only unread articles in all views"),
                 )
                 .append_radio_item(
                     M_FILTER_READ,
-                    "&Read Only",
-                    "Show only read articles in all views",
+                    &t("&Read Only"),
+                    &t("Show only read articles in all views"),
                 )
                 .append_separator()
                 .append_radio_item(
                     M_MEDIA_ALL,
-                    "Media and &Non-media",
-                    "Show articles whether or not they have media",
+                    &t("Media and &Non-media"),
+                    &t("Show articles whether or not they have media"),
                 )
                 .append_radio_item(
                     M_MEDIA_WITH,
-                    "With &Media Only",
-                    "Show only articles that have playable media",
+                    &t("With &Media Only"),
+                    &t("Show only articles that have playable media"),
                 )
                 .append_radio_item(
                     M_MEDIA_WITHOUT,
-                    "Wit&hout Media Only",
-                    "Show only articles that have no playable media",
+                    &t("Wit&hout Media Only"),
+                    &t("Show only articles that have no playable media"),
                 )
                 .build();
             view_menu.append_submenu(
                 filter_menu,
-                "Article &Filter",
-                "Filter all views by read status and media",
+                &t("Article &Filter"),
+                &t("Filter all views by read status and media"),
             );
         }
         view_menu.append(
             M_PLAYER_SHOW_HIDE,
-            "Show/Hide &Player",
-            "Show or hide the media player window",
+            &t("Show/Hide &Player"),
+            &t("Show or hide the media player window"),
             ItemKind::Normal,
         );
         view_menu.append_separator();
         {
             let sort_menu = Menu::builder()
-                .append_radio_item(M_SORT_DATE, "&Date", "Sort articles by date")
-                .append_radio_item(M_SORT_NAME, "&Name", "Sort articles by name")
-                .append_radio_item(M_SORT_AUTHOR, "A&uthor", "Sort articles by author")
-                .append_radio_item(M_SORT_DESC, "De&scription", "Sort articles by description")
-                .append_radio_item(M_SORT_FEED, "&Feed", "Sort articles by feed")
-                .append_radio_item(M_SORT_STATUS, "S&tatus", "Sort articles by status")
+                .append_radio_item(M_SORT_DATE, &t("&Date"), &t("Sort articles by date"))
+                .append_radio_item(M_SORT_NAME, &t("&Name"), &t("Sort articles by name"))
+                .append_radio_item(M_SORT_AUTHOR, &t("A&uthor"), &t("Sort articles by author"))
+                .append_radio_item(
+                    M_SORT_DESC,
+                    &t("De&scription"),
+                    &t("Sort articles by description"),
+                )
+                .append_radio_item(M_SORT_FEED, &t("&Feed"), &t("Sort articles by feed"))
+                .append_radio_item(M_SORT_STATUS, &t("S&tatus"), &t("Sort articles by status"))
                 .append_separator()
                 .append_check_item(
                     M_SORT_DIR,
-                    "&Ascending",
-                    "Sort in ascending order (default is descending by date)",
+                    &t("&Ascending"),
+                    &t("Sort in ascending order (default is descending by date)"),
                 )
                 .build();
-            view_menu.append_submenu(sort_menu, "Sort &By", "");
+            view_menu.append_submenu(sort_menu, &t("Sort &By"), "");
         }
         // Player menu (Python): transport for the player
         // window, Play Queue, speed submenu, Equalizer,
@@ -10810,82 +10964,94 @@ fn main() {
         let player_menu = Menu::builder()
             .append_item(
                 M_PLAYER_SHOW_HIDE,
-                "Show/Hide Player",
-                "Show or hide the media player window",
+                &t("Show/Hide Player"),
+                &t("Show or hide the media player window"),
             )
             .append_separator()
-            .append_item(M_PLAYER_PLAY_PAUSE, "Play/Pause", "Toggle play/pause")
-            .append_item(M_PLAYER_STOP, "Stop", "Stop playback")
+            .append_item(
+                M_PLAYER_PLAY_PAUSE,
+                &t("Play/Pause"),
+                &t("Toggle play/pause"),
+            )
+            .append_item(M_PLAYER_STOP, &t("Stop"), &t("Stop playback"))
             .append_separator()
             .append_item(
                 M_QUEUE_OPEN,
-                "Play &Queue...",
-                "View and edit the play queue",
+                &t("Play &Queue..."),
+                &t("View and edit the play queue"),
             )
             .append_item(
                 M_QUEUE_NEXT,
-                "Play Next in Queue",
-                "Play the next queue entry",
+                &t("Play Next in Queue"),
+                &t("Play the next queue entry"),
             )
             .append_item(
                 M_QUEUE_PREV,
-                "Play Previous in Queue",
-                "Play the previous queue entry",
+                &t("Play Previous in Queue"),
+                &t("Play the previous queue entry"),
             )
             .append_separator()
             .build();
         {
             let speed_menu = Menu::builder()
-                .append_item(M_SPEED_UP, "Increase Speed", "Play faster")
-                .append_item(M_SPEED_DOWN, "Decrease Speed", "Play slower")
-                .append_item(M_SPEED_RESET, "Normal Speed (1x)", "Reset to normal speed")
+                .append_item(M_SPEED_UP, &t("Increase Speed"), &t("Play faster"))
+                .append_item(M_SPEED_DOWN, &t("Decrease Speed"), &t("Play slower"))
+                .append_item(
+                    M_SPEED_RESET,
+                    &t("Normal Speed (1x)"),
+                    &t("Reset to normal speed"),
+                )
                 .build();
-            player_menu.append_submenu(speed_menu, "Playback &Speed", "");
+            player_menu.append_submenu(speed_menu, &t("Playback &Speed"), "");
         }
         player_menu.append(
             M_EQUALIZER,
-            "&Equalizer...",
-            "Adjust the equalizer",
+            &t("&Equalizer..."),
+            &t("Adjust the equalizer"),
             ItemKind::Normal,
         );
         player_menu.append_separator();
         player_menu.append(
             M_PLAYER_REWIND,
-            "Rewind (Ctrl+Left)",
-            "Rewind",
+            &t("Rewind (Ctrl+Left)"),
+            &t("Rewind"),
             ItemKind::Normal,
         );
         player_menu.append(
             M_PLAYER_FF,
-            "Fast Forward (Ctrl+Right)",
-            "Fast forward",
+            &t("Fast Forward (Ctrl+Right)"),
+            &t("Fast forward"),
             ItemKind::Normal,
         );
         player_menu.append(
             M_PLAYER_SEEK_START,
-            "Go to Beginning (Ctrl+Home)",
-            "Go back to the beginning of the current file",
+            &t("Go to Beginning (Ctrl+Home)"),
+            &t("Go back to the beginning of the current file"),
             ItemKind::Normal,
         );
         player_menu.append_separator();
         player_menu.append(
             M_PLAYER_VOL_UP,
-            "Volume Up (Ctrl+Up)",
-            "Increase volume",
+            &t("Volume Up (Ctrl+Up)"),
+            &t("Increase volume"),
             ItemKind::Normal,
         );
         player_menu.append(
             M_PLAYER_VOL_DOWN,
-            "Volume Down (Ctrl+Down)",
-            "Decrease volume",
+            &t("Volume Down (Ctrl+Down)"),
+            &t("Decrease volume"),
             ItemKind::Normal,
         );
         player_menu.append_separator();
         {
             let chapters_menu = Menu::builder()
-                .append_item(M_PLAYER_CHAPTERS, "Show Chapters...", "Show chapter list")
+                .append_item(
+                    M_PLAYER_CHAPTERS,
+                    &t("Show Chapters..."),
+                    &t("Show chapter list"),
+                )
                 .build();
-            player_menu.append_submenu(chapters_menu, "Chapters", "");
+            player_menu.append_submenu(chapters_menu, &t("Chapters"), "");
         }
         // (The pre-41a View menu's Find items stay available
         // through the reader's Ctrl+F / F3 handling, as in
@@ -10893,81 +11059,85 @@ fn main() {
         let tools_menu = Menu::builder()
             .append_item(
                 M_FEED_SEARCH,
-                "Find a &Podcast or RSS Feed...",
-                "Search for a podcast or RSS feed to subscribe to",
+                &t("Find a &Podcast or RSS Feed..."),
+                &t("Search for a podcast or RSS feed to subscribe to"),
             )
             .append_item(
                 M_PODCAST_ARCHIVE,
-                "Podcast &Archive...",
-                "Recover old podcast episodes from the Wayback Machine",
+                &t("Podcast &Archive..."),
+                &t("Recover old podcast episodes from the Wayback Machine"),
             )
             .append_item(
                 M_VIDEO_SEARCH,
-                "&Video Search...",
-                "Search videos across sites with yt-dlp",
+                &t("&Video Search..."),
+                &t("Search videos across sites with yt-dlp"),
             )
             .append_separator()
             .append_item(
                 M_FILTER_RULES,
-                "Filter &Rules...",
-                "Rules that act on new articles",
+                &t("Filter &Rules..."),
+                &t("Rules that act on new articles"),
             )
             .append_item(
                 M_IMPORT_COOKIES,
-                "Import Site &Cookies...",
-                "Import browser cookies so challenge-protected sites can be read",
+                &t("Import Site &Cookies..."),
+                &t("Import browser cookies so challenge-protected sites can be read"),
             )
             .append_item(
                 M_YOUTUBE_ACCOUNT,
-                "YouTube &Account...",
-                "Sign in to a YouTube account",
+                &t("YouTube &Account..."),
+                &t("Sign in to a YouTube account"),
             )
             .append_separator()
             .append_item(
                 M_KEYS,
-                "&Keyboard Shortcuts...",
-                "View and edit keyboard shortcuts",
+                &t("&Keyboard Shortcuts..."),
+                &t("View and edit keyboard shortcuts"),
             )
-            .append_item(M_SETTINGS, "&Settings...", "Configure application")
+            .append_item(M_SETTINGS, &t("&Settings..."), &t("Configure application"))
             .build();
         let help_menu = Menu::builder()
-            .append_item(M_HELP, "&User Guide", "Open the BlindRSS user guide")
+            .append_item(
+                M_HELP,
+                &t("&User Guide"),
+                &t("Open the BlindRSS user guide"),
+            )
             .append_item(
                 M_CHANGELOG,
-                "View &Changelog",
-                "Read the release history for every version",
+                &t("View &Changelog"),
+                &t("Read the release history for every version"),
             )
             .append_separator()
             .append_item(
                 M_UPDATE,
-                "Check for &Updates...",
-                "Check Forgejo for a newer release",
+                &t("Check for &Updates..."),
+                &t("Check Forgejo for a newer release"),
             )
             .append_item(
                 M_ANNOUNCE_VERSION,
-                "Announce &Version",
-                "Announce the version",
+                &t("Announce &Version"),
+                &t("Announce the version"),
             )
             .append_item(
                 M_ANNOUNCE_UNREAD,
-                "Announce &Unread Count",
-                "Announce how many articles and podcasts are unread",
+                &t("Announce &Unread Count"),
+                &t("Announce how many articles and podcasts are unread"),
             )
             .append_item(
                 M_REPORT_ISSUE,
-                "Report an &Issue on GitHub...",
-                "Describe a problem or an idea, then send it as a GitHub issue",
+                &t("Report an &Issue on GitHub..."),
+                &t("Describe a problem or an idea, then send it as a GitHub issue"),
             )
-            .append_item(M_ABOUT, "&About", "About BlindRSS")
+            .append_item(M_ABOUT, &t("&About"), &t("About BlindRSS"))
             .build();
         let menu_bar = MenuBar::builder()
-            .append(file_menu, "&File")
-            .append(feeds_menu, "Fee&ds")
-            .append(edit_menu, "&Edit")
-            .append(view_menu, "&View")
-            .append(player_menu, "&Player")
-            .append(tools_menu, "&Tools")
-            .append(help_menu, "&Help")
+            .append(file_menu, &t("&File"))
+            .append(feeds_menu, &t("Fee&ds"))
+            .append(edit_menu, &t("&Edit"))
+            .append(view_menu, &t("&View"))
+            .append(player_menu, &t("&Player"))
+            .append(tools_menu, &t("&Tools"))
+            .append(help_menu, &t("&Help"))
             .build();
         frame.set_menu_bar(menu_bar);
         // Render the shortcut suffixes into the menu labels
@@ -11211,28 +11381,28 @@ fn main() {
             match kind {
                 "category" => {
                     builder = builder
-                        .append_item(M_REFRESH_CAT, "Refresh Category", "")
-                        .append_item(M_MARKALL_CTX, "Mark All Items as Read", "")
-                        .append_item(M_ADD_CAT, "Add Subcategory", "")
-                        .append_item(M_EDIT_CAT, "Edit Category", "")
-                        .append_item(M_DEL_CAT, "Remove Category", "")
-                        .append_item(M_DEL_CAT_FEEDS, "Delete Category and Feeds", "")
-                        .append_item(M_IMPORT_HERE, "Import OPML Here...", "")
-                        .append_item(M_EXPORT_CAT, "Export Category to OPML...", "");
+                        .append_item(M_REFRESH_CAT, &t("Refresh Category"), "")
+                        .append_item(M_MARKALL_CTX, &t("Mark All Items as Read"), "")
+                        .append_item(M_ADD_CAT, &t("Add Subcategory"), "")
+                        .append_item(M_EDIT_CAT, &t("Edit Category"), "")
+                        .append_item(M_DEL_CAT, &t("Remove Category"), "")
+                        .append_item(M_DEL_CAT_FEEDS, &t("Delete Category and Feeds"), "")
+                        .append_item(M_IMPORT_HERE, &t("Import OPML Here..."), "")
+                        .append_item(M_EXPORT_CAT, &t("Export Category to OPML..."), "");
                 }
                 "feed" => {
                     builder = builder
-                        .append_item(M_REFRESH_FEED, "Refresh Feed", "")
-                        .append_item(M_MARKALL_CTX, "Mark All Items as Read", "")
-                        .append_item(M_EDIT_FEED, "Edit Feed...", "")
-                        .append_item(M_RESET_TITLE, "Reset Title to Feed Default", "")
-                        .append_item(M_COPY_FEED_URL, "Copy Feed URL", "")
-                        .append_check_item(M_FEED_NOTIF, "Notifications for This Feed", "")
-                        .append_item(M_REMOVE_FEED, "Remove Feed", "")
+                        .append_item(M_REFRESH_FEED, &t("Refresh Feed"), "")
+                        .append_item(M_MARKALL_CTX, &t("Mark All Items as Read"), "")
+                        .append_item(M_EDIT_FEED, &t("Edit Feed..."), "")
+                        .append_item(M_RESET_TITLE, &t("Reset Title to Feed Default"), "")
+                        .append_item(M_COPY_FEED_URL, &t("Copy Feed URL"), "")
+                        .append_check_item(M_FEED_NOTIF, &t("Notifications for This Feed"), "")
+                        .append_item(M_REMOVE_FEED, &t("Remove Feed"), "")
                         .append_separator()
-                        .append_item(M_FEED_PROPS, "Feed Properties...", "")
-                        .append_item(M_SET_CAT, "Set Feed Category...", "")
-                        .append_item(M_ARCHIVE, "Rescan Archive", "");
+                        .append_item(M_FEED_PROPS, &t("Feed Properties..."), "")
+                        .append_item(M_SET_CAT, &t("Set Feed Category..."), "")
+                        .append_item(M_ARCHIVE, &t("Rescan Archive"), "");
                 }
                 "deleted" => {
                     // Python's tree menu has no items for the
@@ -11241,22 +11411,22 @@ fn main() {
                     // the article list, where the rows are.
                 }
                 "smart_root" => {
-                    builder = builder.append_item(M_NEW_SF, "New Smart Folder...", "");
+                    builder = builder.append_item(M_NEW_SF, &t("New Smart Folder..."), "");
                 }
                 "smart" => {
                     builder = builder
-                        .append_item(M_EDIT_SF, "Edit Smart Folder...", "")
-                        .append_item(M_DEL_SF, "Delete Smart Folder", "")
-                        .append_item(M_NEW_SF, "New Smart Folder...", "");
+                        .append_item(M_EDIT_SF, &t("Edit Smart Folder..."), "")
+                        .append_item(M_DEL_SF, &t("Delete Smart Folder"), "")
+                        .append_item(M_NEW_SF, &t("New Smart Folder..."), "");
                 }
                 _ => {
                     builder = builder
                         .append_item(M_REFRESH, "Refresh Feeds", "")
                         .append_item(M_STOP_REFRESH, "Stop Refresh", "")
-                        .append_item(M_SYNC, "Sync Providers", "")
+                        .append_item(M_SYNC, &t("Sync Providers"), "")
                         .append_separator()
-                        .append_item(M_ADD_CAT, "Add Category", "")
-                        .append_item(M_NEW_SF, "New Smart Folder...", "");
+                        .append_item(M_ADD_CAT, &t("Add Category"), "")
+                        .append_item(M_NEW_SF, &t("New Smart Folder..."), "");
                 }
             }
             let mut menu = builder.build();
@@ -11284,9 +11454,9 @@ fn main() {
                     None
                 };
                 let sub = Menu::builder()
-                    .append_radio_item(M_IMGALT_DEFAULT, "Use &Default Setting", "")
-                    .append_radio_item(M_IMGALT_ALWAYS, "&Always Show Image Alt Text", "")
-                    .append_radio_item(M_IMGALT_NEVER, "&Never Show Image Alt Text", "")
+                    .append_radio_item(M_IMGALT_DEFAULT, &t("Use &Default Setting"), "")
+                    .append_radio_item(M_IMGALT_ALWAYS, &t("&Always Show Image Alt Text"), "")
+                    .append_radio_item(M_IMGALT_NEVER, &t("&Never Show Image Alt Text"), "")
                     .build();
                 sub.check_item(
                     match mode {
@@ -11296,7 +11466,7 @@ fn main() {
                     },
                     true,
                 );
-                menu.append_submenu(sub, "Image Alt Text", "");
+                menu.append_submenu(sub, &t("Image Alt Text"), "");
             }
             tree.popup_menu(&mut menu, None);
         });
@@ -11353,8 +11523,8 @@ fn main() {
                     .any(|e| e.get("article_id").and_then(|v| v.as_str()) == Some(a.id.as_str()))
             });
             let mut builder = Menu::builder()
-                .append_item(M_ACTIVATE, "Open Article", "")
-                .append_item(M_OPEN_BROWSER, "Open in Default Browser", "")
+                .append_item(M_ACTIVATE, &t("Open Article"), "")
+                .append_item(M_OPEN_BROWSER, &t("Open in Default Browser"), "")
                 .append_separator();
             // Deleted view (Forgejo #6): Delete is permanent
             // purge and Restore joins the menu (Python's
@@ -11362,80 +11532,103 @@ fn main() {
             // and the menu run the one purge/restore path.
             let delete_label = if in_deleted_view {
                 if multi {
-                    format!("Delete {count} Articles Permanently\tDel")
+                    format!(
+                        "{}\tDel",
+                        t("Delete {count} Articles Permanently")
+                            .replace("{count}", &count.to_string())
+                    )
                 } else {
-                    "Delete Article Permanently\tDel".to_string()
+                    format!("{}\tDel", t("Delete Article Permanently"))
                 }
             } else if multi {
-                format!("Delete {count} Articles\tDel")
+                format!(
+                    "{}\tDel",
+                    t("Delete {count} Articles").replace("{count}", &count.to_string())
+                )
             } else {
-                "Delete Article\tDel".to_string()
+                format!("{}\tDel", t("Delete Article"))
             };
             if multi {
                 builder = builder
-                    .append_item(M_MARK_READ_SEL, &format!("Mark {count} as &Read"), "")
-                    .append_item(M_MARK_UNREAD_SEL, &format!("Mark {count} as &Unread"), "")
+                    .append_item(
+                        M_MARK_READ_SEL,
+                        &t("Mark {count} as &Read").replace("{count}", &count.to_string()),
+                        "",
+                    )
+                    .append_item(
+                        M_MARK_UNREAD_SEL,
+                        &t("Mark {count} as &Unread").replace("{count}", &count.to_string()),
+                        "",
+                    )
                     .append_item(M_DELETE_ARTICLE, &delete_label, "");
             } else {
                 builder = builder
-                    .append_item(M_MARK_READ_SEL, "Mark as &Read", "")
-                    .append_item(M_MARK_UNREAD_SEL, "Mark as &Unread", "")
+                    .append_item(M_MARK_READ_SEL, &t("Mark as &Read"), "")
+                    .append_item(M_MARK_UNREAD_SEL, &t("Mark as &Unread"), "")
                     .append_item(M_DELETE_ARTICLE, &delete_label, "");
             }
             if in_deleted_view && article.is_some() {
                 let restore_label = if multi {
-                    format!("Restore {count} Articles")
+                    t("Restore {count} Articles").replace("{count}", &count.to_string())
                 } else {
-                    "Restore Article".to_string()
+                    t("Restore Article")
                 };
                 builder = builder.append_item(M_RESTORE_ARTICLE, &restore_label, "");
             }
             builder = builder.append_separator().append_item(
                 M_COPY_URL,
-                if multi { "Copy Links" } else { "Copy Link" },
+                &if multi {
+                    t("Copy Links")
+                } else {
+                    t("Copy Link")
+                },
                 "",
             );
             if article.is_some() {
                 builder = builder.append_item(
                     M_COPY_TEXT,
                     &if multi {
-                        format!("Copy Text ({count} articles)")
+                        t("Copy Text ({count} articles)").replace("{count}", &count.to_string())
                     } else {
-                        "Copy Text".to_string()
+                        t("Copy Text")
                     },
                     "",
                 );
-                builder = builder.append_item(M_VIEW_DESC, "View Feed Description...", "");
+                builder = builder.append_item(M_VIEW_DESC, &t("View Feed Description..."), "");
                 if direct_media {
-                    builder = builder.append_item(M_COPY_MEDIA, "Copy Media Link", "");
+                    builder = builder.append_item(M_COPY_MEDIA, &t("Copy Media Link"), "");
                 }
                 if has_media {
-                    builder = builder.append_item(M_DOWNLOAD, "Download", "").append_item(
-                        M_DOWNLOAD_AS,
-                        "Download As...",
-                        "",
-                    );
+                    builder = builder
+                        .append_item(M_DOWNLOAD, &t("Download"), "")
+                        .append_item(M_DOWNLOAD_AS, &t("Download As..."), "");
                 } else {
-                    builder = builder.append_item(M_DETECT_AUDIO, "Detect Audio", "");
+                    builder = builder.append_item(M_DETECT_AUDIO, &t("Detect Audio"), "");
                 }
                 if has_image {
-                    builder = builder.append_item(M_COPY_IMAGE, "Copy Image Link", "");
+                    builder = builder.append_item(M_COPY_IMAGE, &t("Copy Image Link"), "");
                 }
                 builder = builder.append_separator();
                 if multi {
                     builder = builder
-                        .append_item(M_QUEUE_ADD_SEL, &format!("Add {count} to Play Queue"), "")
+                        .append_item(
+                            M_QUEUE_ADD_SEL,
+                            &t("Add {count} to Play Queue").replace("{count}", &count.to_string()),
+                            "",
+                        )
                         .append_item(
                             M_QUEUE_REMOVE_SEL,
-                            &format!("Remove {count} from Play Queue"),
+                            &t("Remove {count} from Play Queue")
+                                .replace("{count}", &count.to_string()),
                             "",
                         );
                 } else if in_queue {
-                    builder = builder.append_item(M_QUEUE_REMOVE_SEL, "Remove from Play Queue", "");
+                    builder =
+                        builder.append_item(M_QUEUE_REMOVE_SEL, &t("Remove from Play Queue"), "");
                 } else {
-                    builder = builder.append_item(M_QUEUE_ADD_SEL, "Add to Play Queue", "");
+                    builder = builder.append_item(M_QUEUE_ADD_SEL, &t("Add to Play Queue"), "");
                 }
-                builder = builder.append_item(M_QUEUE_OPEN, "Open Play Queue...", "");
+                builder = builder.append_item(M_QUEUE_OPEN, &t("Open Play Queue..."), "");
             }
             let mut menu = builder.build();
             if !chapter_hrefs.is_empty() {
@@ -11443,11 +11636,11 @@ fn main() {
                 for (slot, (label, _url)) in chapter_hrefs.iter().enumerate() {
                     sub = sub.append_item(
                         M_CHAPTER_LINK_BASE + slot as i32,
-                        &format!("Open {label}"),
+                        &t("Open {label}").replace("{label}", label),
                         "",
                     );
                 }
-                menu.append_submenu(sub.build(), "Chapter Links", "");
+                menu.append_submenu(sub.build(), &t("Chapter Links"), "");
             }
             if article.is_some() {
                 // Python names the item by the article's
@@ -11455,27 +11648,27 @@ fn main() {
                 // A11-12): "Add to Favorites" / "Remove from
                 // Favorites", never "Toggle Favorite".
                 let fav_label = if article.as_ref().is_some_and(|a| a.is_favorite) {
-                    "Remove from &Favorites"
+                    t("Remove from &Favorites")
                 } else {
-                    "Add to &Favorites"
+                    t("Add to &Favorites")
                 };
-                menu.append(M_FAVORITE, fav_label, "", ItemKind::Normal);
+                menu.append(M_FAVORITE, &fav_label, "", ItemKind::Normal);
                 if has_history {
-                    menu.append(M_HISTORY, "View &History...", "", ItemKind::Normal);
+                    menu.append(M_HISTORY, &t("View &History..."), "", ItemKind::Normal);
                 }
                 menu.append_separator();
-                menu.append(M_FULLTEXT, "Read &Full Text", "", ItemKind::Normal);
-                menu.append(M_PLAY, "&Play Media", "", ItemKind::Normal);
-                menu.append(M_CAST, "&Cast...", "", ItemKind::Normal);
-                menu.append(M_STOP_CAST, "Stop &AirPlay Cast", "", ItemKind::Normal);
-                menu.append(M_TRANSLATE, "&Translate Article", "", ItemKind::Normal);
+                menu.append(M_FULLTEXT, &t("Read &Full Text"), "", ItemKind::Normal);
+                menu.append(M_PLAY, &t("&Play Media"), "", ItemKind::Normal);
+                menu.append(M_CAST, &t("&Cast..."), "", ItemKind::Normal);
+                menu.append(M_STOP_CAST, &t("Stop &AirPlay Cast"), "", ItemKind::Normal);
+                menu.append(M_TRANSLATE, &t("&Translate Article"), "", ItemKind::Normal);
                 menu.append(
                     M_ARTICLE_WINDOW,
-                    "Open in Article &Window",
+                    &t("Open in Article &Window"),
                     "",
                     ItemKind::Normal,
                 );
-                menu.append(M_DELETED, "De&leted Articles...", "", ItemKind::Normal);
+                menu.append(M_DELETED, &t("De&leted Articles..."), "", ItemKind::Normal);
             } else {
                 // Python keeps the article actions visible but
                 // disabled with no target article. Deleted
@@ -11483,7 +11676,7 @@ fn main() {
                 // available here — after the button panel went
                 // away (2026-11-09) this is its surface for an
                 // empty list.
-                menu.append(M_DELETED, "De&leted Articles...", "", ItemKind::Normal);
+                menu.append(M_DELETED, &t("De&leted Articles..."), "", ItemKind::Normal);
                 for id in [
                     M_ACTIVATE,
                     M_OPEN_BROWSER,
@@ -11504,9 +11697,9 @@ fn main() {
         reader.bind_internal(EventType::CONTEXT_MENU, move |ev| {
             ev.skip(false);
             let mut menu = Menu::builder()
-                .append_item(5032, "&Copy\tCtrl+C", "")
+                .append_item(5032, &format!("{}\tCtrl+C", t("&Copy")), "")
                 .append_separator()
-                .append_item(5037, "Select &All\tCtrl+A", "")
+                .append_item(5037, &format!("{}\tCtrl+A", t("Select &All")), "")
                 .build();
             reader.popup_menu(&mut menu, None);
         });
@@ -12126,7 +12319,7 @@ fn main() {
                         match work {
                             blindrss_core::reader_cache::RichLoad::Cached(_, html) => {
                                 view.render(&html, &article.url);
-                                frame_tick.set_status_text("Rich HTML retrieved from cache", 0);
+                                frame_tick.set_status_text(&t("Rich HTML retrieved from cache"), 0);
                             }
                             blindrss_core::reader_cache::RichLoad::Fetch(request) => {
                                 spawn_rich_fetch(&tx_tick, request, &article);
@@ -12257,11 +12450,11 @@ fn main() {
                         let total = st.refresh_total.max(done);
                         if total > 0 {
                             frame_tick.set_status_text(
-                                &format!("Checked {done} out of {total}"),
+                                &t("Checked {done} out of {total}").replace("{done}", &done.to_string()).replace("{total}", &total.to_string()),
                                 0,
                             );
                         } else {
-                            frame_tick.set_status_text(&format!("Checked: {}", feed.title), 0);
+                            frame_tick.set_status_text(&t("Checked: {title}").replace("{title}", &feed.title.to_string()), 0);
                         }
                     }
                     Ok(RefreshMsg::FeedDone(path, feed, Err(_e))) => {
@@ -12278,15 +12471,12 @@ fn main() {
                         let total = st.refresh_total.max(done);
                         if total > 0 {
                             frame_tick.set_status_text(
-                                &format!(
-                                    "Error checking: {} ({done} out of {total})",
-                                    feed.title
-                                ),
+                                &t("Error checking: {title} ({done} out of {total})").replace("{title}", &feed.title.to_string()).replace("{done}", &done.to_string()).replace("{total}", &total.to_string()),
                                 0,
                             );
                         } else {
                             frame_tick.set_status_text(
-                                &format!("Error checking: {}", feed.title),
+                                &t("Error checking: {title}").replace("{title}", &feed.title.to_string()),
                                 0,
                             );
                         }
@@ -12301,10 +12491,10 @@ fn main() {
                         }
                         rebuild_tree(&mut st, &tree);
                         refill_articles(&mut st, &list);
-                        frame_tick.set_status_text(&format!("Added {title}"), 0);
+                        frame_tick.set_status_text(&t("Added {title}").replace("{title}", &title.to_string()), 0);
                     }
                     Ok(RefreshMsg::Added(url, Err(e), _)) => {
-                        frame_tick.set_status_text(&format!("Could not add {url}: {e}"), 0);
+                        frame_tick.set_status_text(&t("Could not add {url}: {e}").replace("{url}", &url.to_string()).replace("{e}", &e.to_string()), 0);
                     }
                     Ok(RefreshMsg::ActivateWindow) => {
                         frame_tick.show(true);
@@ -12366,7 +12556,7 @@ fn main() {
                         // outcomes land in the status bar through
                         // YtdlpUpdated / FfmpegInstalled.
                         frame_tick.set_status_text(
-                            &format!("Installing missing tools: {}...", missing.join(", ")),
+                            &t("Installing missing tools: {tools}...").replace("{tools}", &missing.join(", ").to_string()),
                             0,
                         );
                         if missing.iter().any(|n| n == "yt-dlp") {
@@ -12407,12 +12597,12 @@ fn main() {
                                 }
                             }
                             frame_tick.set_status_text(
-                                &format!("ffmpeg and ffprobe installed: {}", bin_dir.display()),
+                                &t("ffmpeg and ffprobe installed: {path}").replace("{path}", &bin_dir.display().to_string()),
                                 0,
                             );
-                            announce("general", "ffmpeg installed");
+                            announce("general", &t("ffmpeg installed"));
                         }
-                        Err(e) => frame_tick.set_status_text(&format!("ffmpeg install: {e}"), 0),
+                        Err(e) => frame_tick.set_status_text(&t("ffmpeg install: {e}").replace("{e}", &e.to_string()), 0),
                     },
                     Ok(RefreshMsg::YtdlpUpdated(result)) => match result {
                         Ok(path) => {
@@ -12422,10 +12612,10 @@ fn main() {
                                 std::env::set_var("BLINDRSS_YTDLP", &path);
                             }
                             frame_tick.set_status_text(
-                                &format!("yt-dlp installed: {}", path.display()),
+                                &t("yt-dlp installed: {path}").replace("{path}", &path.display().to_string()),
                                 0,
                             );
-                            announce("general", "yt-dlp installed");
+                            announce("general", &t("yt-dlp installed"));
                         }
                         // The core error strings are complete
                         // ("yt-dlp download: ...", "install:
@@ -12468,7 +12658,7 @@ fn main() {
                                             &text,
                                         ),
                                     );
-                                    frame_tick.set_status_text("Article translated", 0);
+                                    frame_tick.set_status_text(&t("Article translated"), 0);
                                     // The rich document is an
                                     // output too: refresh it so
                                     // toggling modes stays
@@ -12480,7 +12670,7 @@ fn main() {
                                     }
                                 }
                                 Err(e) => {
-                                    frame_tick.set_status_text(&format!("Translate: {e}"), 0)
+                                    frame_tick.set_status_text(&t("Translate: {e}").replace("{e}", &e.to_string()), 0)
                                 }
                             }
                         }
@@ -12510,7 +12700,7 @@ fn main() {
                                 announce("general", &msg);
                                 refresh_side_effects(&tray, &frame_tick, &[], false, &notification_center_tick);
                             }
-                            Err(e) => frame_tick.set_status_text(&format!("Provider: {e}"), 0),
+                            Err(e) => frame_tick.set_status_text(&t("Provider: {e}").replace("{e}", &e.to_string()), 0),
                         }
                     }
                     Ok(RefreshMsg::TakeoutParsed(result)) => {
@@ -12569,7 +12759,7 @@ fn main() {
                                             )
                                         {
                                             frame_tick.set_status_text(
-                                                "Importing YouTube Takeout...",
+                                                &t("Importing YouTube Takeout..."),
                                                 0,
                                             );
                                             let tx = tx_tick.clone();
@@ -12659,7 +12849,7 @@ fn main() {
                                     report.playlists
                                 );
                                 frame_tick
-                                    .set_status_text("YouTube Takeout import complete.", 0);
+                                    .set_status_text(&t("YouTube Takeout import complete."), 0);
                                 let md = MessageDialog::builder(
                                     &frame_tick,
                                     &text,
@@ -12732,12 +12922,12 @@ fn main() {
                                             };
                                             if duplicate {
                                                 frame_tick.set_status_text(
-                                                    "That feed is already subscribed",
+                                                    &t("That feed is already subscribed"),
                                                     0,
                                                 );
                                             } else {
                                                 frame_tick.set_status_text(
-                                                    &format!("Adding {url}..."),
+                                                    &t("Adding {url}...").replace("{url}", &url.to_string()),
                                                     0,
                                                 );
                                                 spawn_subscribe(
@@ -12767,7 +12957,7 @@ fn main() {
                                 .build();
                                 md.show_modal();
                                 frame_tick.set_status_text(
-                                    &format!("Detect Feeds on Page: {}", e.message),
+                                    &t("Detect Feeds on Page: {message}").replace("{message}", &e.message.to_string()),
                                     0,
                                 );
                             }
@@ -12788,11 +12978,11 @@ fn main() {
                                 drop(st);
                                 restore_surface(focused, &tree, &list, &reader, &search_tick);
                                 frame_tick.set_status_text(
-                                    &format!("{name}: {feeds} feeds, {new} new articles"),
+                                    &t("{name}: {feeds} feeds, {new} new articles").replace("{name}", &name.to_string()).replace("{feeds}", &feeds.to_string()).replace("{new}", &new.to_string()),
                                     0,
                                 );
                             }
-                            Err(e) => frame_tick.set_status_text(&format!("{name}: {e}"), 0),
+                            Err(e) => frame_tick.set_status_text(&t("{name}: {e}").replace("{name}", &name.to_string()).replace("{e}", &e.to_string()), 0),
                         }
                     }
                     Ok(RefreshMsg::FullText(request, outcome, first_html)) => {
@@ -12862,17 +13052,17 @@ fn main() {
                                         &text,
                                     ),
                                 );
-                                frame_tick.set_status_text(&format!("Full text ({source})"), 0);
+                                frame_tick.set_status_text(&t("Full text ({source})").replace("{source}", source), 0);
                             }
                             (_, blindrss_core::extract::ExtractOutcome::Gate { reason }) => {
                                 frame_tick.set_status_text(
-                                    &format!("Full text unavailable: {reason}"),
+                                    &t("Full text unavailable: {reason}").replace("{reason}", &reason.to_string()),
                                     0,
                                 );
                             }
                             (_, blindrss_core::extract::ExtractOutcome::Empty) => {
                                 frame_tick
-                                    .set_status_text("Full text unavailable: nothing extracted", 0);
+                                    .set_status_text(&t("Full text unavailable: nothing extracted"), 0);
                             }
                             _ => {}
                         }
@@ -12888,9 +13078,9 @@ fn main() {
                         if current && let Some(view) = rich_view_tick.as_ref().clone().filter(|v| v.is_shown()) {
                             if let Some(html) = html {
                                 view.render(&html, &request.url);
-                                frame_tick.set_status_text("Full text fetched (rich view)", 0);
+                                frame_tick.set_status_text(&t("Full text fetched (rich view)"), 0);
                             } else if failed {
-                                frame_tick.set_status_text("Rich full text unavailable; showing feed content", 0);
+                                frame_tick.set_status_text(&t("Rich full text unavailable; showing feed content"), 0);
                             }
                         }
                     }
@@ -12961,7 +13151,7 @@ fn main() {
                             Err(e) => {
                                 drop(st);
                                 player::fail_load(pgen);
-                                frame_tick.set_status_text(&format!("Play: {e}"), 0);
+                                frame_tick.set_status_text(&t("Play: {e}").replace("{e}", &e.to_string()), 0);
                             }
                         }
                     }
@@ -13055,17 +13245,14 @@ fn main() {
                                 });
                             match indexed {
                                 Ok(()) => frame_tick
-                                    .set_status_text(&format!("Downloaded {}", path.display()), 0),
+                                    .set_status_text(&t("Downloaded {path}").replace("{path}", &path.display().to_string()), 0),
                                 Err(e) => frame_tick.set_status_text(
-                                    &format!(
-                                        "Downloaded {}; could not remember file: {e}",
-                                        path.display()
-                                    ),
+                                    &t("Downloaded {path}; could not remember file: {e}").replace("{path}", &path.display().to_string()).replace("{e}", &e.to_string()),
                                     0,
                                 ),
                             }
                         }
-                        Err(e) => frame_tick.set_status_text(&format!("Download: {e}"), 0),
+                        Err(e) => frame_tick.set_status_text(&t("Download: {e}").replace("{e}", &e.to_string()), 0),
                     },
                     Ok(RefreshMsg::AudioDetected(article_id, found)) => {
                         let mut st = state_tick.borrow_mut();
@@ -13100,12 +13287,12 @@ fn main() {
                                         st.row_annotations.media_for(&st.articles[idx]);
                                     list_set_cell(&st, &list, idx, mcol, &media);
                                 }
-                                frame_tick.set_status_text("Audio detected and added", 0);
-                                announce("general", "Audio detected and added");
+                                frame_tick.set_status_text(&t("Audio detected and added"), 0);
+                                announce("general", &t("Audio detected and added"));
                             }
                             None => {
-                                frame_tick.set_status_text("Detect Audio: no audio found", 0);
-                                announce("general", "No audio found");
+                                frame_tick.set_status_text(&t("Detect Audio: no audio found"), 0);
+                                announce("general", &t("No audio found"));
                             }
                         }
                     }
@@ -13144,9 +13331,9 @@ fn main() {
                                     &mut st.reader_place,
                                     &fulltext_reader_text(&title, &author, &text),
                                 );
-                                frame_tick.set_status_text("Full text (YouTube)", 0);
+                                frame_tick.set_status_text(&t("Full text (YouTube)"), 0);
                             }
-                            Err(e) => frame_tick.set_status_text(&format!("Full text: {e}"), 0),
+                            Err(e) => frame_tick.set_status_text(&t("Full text: {e}").replace("{e}", &e.to_string()), 0),
                         }
                     }
                     Ok(RefreshMsg::ArchiveDone(title, result)) => {
@@ -13160,11 +13347,11 @@ fn main() {
                                     .unwrap_or_default();
                                 refill_articles(&mut st, &list);
                                 frame_tick.set_status_text(
-                                    &format!("{title}: archive rescan added {new}"),
+                                    &t("{title}: archive rescan added {new}").replace("{title}", &title.to_string()).replace("{new}", &new.to_string()),
                                     0,
                                 );
                             }
-                            Err(e) => frame_tick.set_status_text(&format!("{title}: {e}"), 0),
+                            Err(e) => frame_tick.set_status_text(&t("{title}: {e}").replace("{title}", &title.to_string()).replace("{e}", &e.to_string()), 0),
                         }
                     }
                     Ok(RefreshMsg::CastDevices(devices, article, url)) => {
@@ -13197,7 +13384,7 @@ fn main() {
                     }
                     Ok(RefreshMsg::CastDone(result)) => match result {
                         Ok(msg) => frame_tick.set_status_text(&msg, 0),
-                        Err(e) => frame_tick.set_status_text(&format!("Cast: {e}"), 0),
+                        Err(e) => frame_tick.set_status_text(&t("Cast: {e}").replace("{e}", &e.to_string()), 0),
                     },
                     Ok(RefreshMsg::AllDone(path)) => {
                         if path != state_tick.borrow().store_path {
@@ -13290,11 +13477,11 @@ fn main() {
                 refill_articles(&mut st, &list);
                 let batch_total = std::mem::take(&mut st.refresh_new_total);
                 if stopped {
-                    frame_tick.set_status_text("Refresh stopped", 0);
-                    announce("stop_update", "Refresh stopped");
+                    frame_tick.set_status_text(&t("Refresh stopped"), 0);
+                    announce("stop_update", &t("Refresh stopped"));
                 } else {
                     frame_tick.set_status_text(
-                        &format!("Refresh complete: {batch_total} new articles"),
+                        &t("Refresh complete: {batch_total} new articles").replace("{batch_total}", &batch_total.to_string()),
                         0,
                     );
                     announce(
@@ -14029,6 +14216,43 @@ mod ui_parity_tests {
             "Refresh All Feeds",
             "untranslated strings must fall back to the msgid"
         );
+        // Issue #8: the main-menu and common status strings route
+        // through t() and have catalog entries. The Spanish checks
+        // live in this one locale-switching test so no second test
+        // races the global patois locale.
+        patois::set_locale("de");
+        assert_eq!(patois::t("Fee&ds"), "&Feeds");
+        assert_eq!(patois::t("&User Guide"), "&Benutzerhandbuch");
+        assert_eq!(patois::t("Feed updated"), "Feed aktualisiert");
+        patois::set_locale("es");
+        assert_eq!(patois::t("Fee&ds"), "F&uentes");
+        assert_eq!(patois::t("&Open Article..."), "A&brir artículo...");
+        assert_eq!(patois::t("&Back Up Data..."), "&Guardar copia de datos...");
+        assert_eq!(
+            patois::t("No article selected"),
+            "No hay ningún artículo seleccionado"
+        );
+        assert_eq!(patois::t("Feed updated"), "Fuente actualizada");
+        // Formatted status: the placeholder is substituted after
+        // translation, so word order follows the target language.
+        assert_eq!(
+            patois::t("Marked {count} articles read").replace("{count}", &3.to_string()),
+            "Marcados 3 artículos como leídos"
+        );
+        assert_eq!(
+            patois::t("{n} matches").replace("{n}", &0.to_string()),
+            "0 coincidencias"
+        );
+        // The wx accelerator is code-supplied (the Python Edit-menu
+        // pattern), so it survives translation verbatim.
+        assert_eq!(format!("{}\tCtrl+X", patois::t("Cu&t")), "Cor&tar\tCtrl+X");
+        // A rebound shortcut suffix attaches to the translated
+        // base label captured at menu construction.
+        let rebound = blindrss_core::shortcuts::menu_item_label(
+            &patois::t("&Open Article..."),
+            Some("Ctrl+O"),
+        );
+        assert_eq!(rebound, "A&brir artículo... (Ctrl+O)");
         patois::set_locale("en");
         assert_eq!(patois::t("Settings"), "Settings");
     }
@@ -14052,6 +14276,368 @@ mod ui_parity_tests {
         let src = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         if let Err(report) = patois_build::lint::check_sources(&[&src]) {
             panic!("source lint failed:\n{report}");
+        }
+    }
+
+    // --- Issue #8 helpers: minimal single-purpose .po readers for
+    // the catalog tests below (the patois-build lint above remains
+    // the authoritative damage check over every entry).
+    fn po_quoted(line: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut cur: Option<String> = None;
+        let mut esc = false;
+        for c in line.chars() {
+            if esc {
+                if let Some(s) = cur.as_mut() {
+                    match c {
+                        'n' => s.push('\n'),
+                        't' => s.push('\t'),
+                        'r' => s.push('\r'),
+                        other => s.push(other),
+                    }
+                }
+                esc = false;
+                continue;
+            }
+            match c {
+                '\\' if cur.is_some() => esc = true,
+                '"' => {
+                    if let Some(s) = cur.take() {
+                        out.push(s);
+                    } else {
+                        cur = Some(String::new());
+                    }
+                }
+                _ => {
+                    if let Some(s) = cur.as_mut() {
+                        s.push(c);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    fn po_msgstr(text: &str, msgid: &str) -> Option<String> {
+        let needle = format!(
+            "msgid \"{}\"",
+            msgid.replace('\\', "\\\\").replace('"', "\\\"")
+        );
+        let mut lines = text.lines();
+        while let Some(line) = lines.next() {
+            if line.trim() == needle {
+                let mut acc = String::new();
+                let mut started = false;
+                for l in lines.by_ref() {
+                    let t = l.trim();
+                    if t.starts_with("msgstr") {
+                        started = true;
+                        acc.extend(po_quoted(l));
+                        continue;
+                    }
+                    if started && t.starts_with('"') {
+                        acc.extend(po_quoted(l));
+                        continue;
+                    }
+                    break;
+                }
+                return started.then_some(acc);
+            }
+        }
+        None
+    }
+
+    fn po_placeholders(s: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        let mut cur: Option<String> = None;
+        for c in s.chars() {
+            match c {
+                '{' => cur = Some(String::new()),
+                '}' => {
+                    if let Some(mut v) = cur.take() {
+                        v.push('}');
+                        out.push(v);
+                    }
+                }
+                _ => {
+                    if let Some(v) = cur.as_mut() {
+                        v.push(c);
+                    }
+                }
+            }
+        }
+        out.sort();
+        out.dedup();
+        out
+    }
+
+    fn po_mnemonic(s: &str) -> Option<char> {
+        let visible = s.split('\t').next().unwrap_or(s);
+        let mut chars = visible.chars().peekable();
+        while let Some(c) = chars.next() {
+            if c == '&' {
+                if chars.peek() == Some(&'&') {
+                    chars.next();
+                    continue;
+                }
+                return chars.next().map(|n| n.to_lowercase().next().unwrap_or(n));
+            }
+        }
+        None
+    }
+
+    #[test]
+    fn menus_route_labels_through_t_with_split_accelerators() {
+        // Issue #8: main/context/tray/article-window menu labels,
+        // built-in tree labels, and the Search button label all go
+        // through t(). wx accelerators stay code-supplied on the
+        // translated base (Python's Edit-menu pattern), never part
+        // of the msgid, so a translation cannot lose or rename them.
+        let src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let main = std::fs::read_to_string(src_dir.join("main.rs")).unwrap();
+        let impl_src = main.split("#[cfg(test)]").next().unwrap_or(&main);
+        for needle in [
+            "&t(\"Fee&ds\")",
+            "&t(\"&Open Article...\")",
+            "&t(\"&Back Up Data...\")",
+            "&t(\"Refresh &Feeds\")",
+            "&t(\"Favorites\")",
+            "&t(\"All Articles\")",
+            "with_label(&t(\"Search\"))",
+            "t(\"Delete {count} Articles\")",
+            "t(\"Cu&t\")",
+            "t(\"No article selected\")",
+            "t(\"Marked {count} articles read\")",
+        ] {
+            assert!(impl_src.contains(needle), "main.rs lost {needle}");
+        }
+        assert!(
+            impl_src.contains(r#""{}\tCtrl+X""#),
+            "Edit Cut accelerator is no longer code-supplied"
+        );
+        assert!(
+            !impl_src.contains(r#""Cu&t\tCtrl+X""#),
+            "Edit Cut went back to one translatable accelerator literal"
+        );
+        let aw = std::fs::read_to_string(src_dir.join("article_window.rs")).unwrap();
+        for needle in [
+            "&t(\"Open in &Browser\")",
+            "t(\"Close &Window\")",
+            "&t(\"Show in &HTML view\")",
+        ] {
+            assert!(aw.contains(needle), "article_window.rs lost {needle}");
+        }
+        assert!(aw.contains(r#""{}\tCtrl+W""#));
+    }
+
+    #[test]
+    fn new_menu_and_status_msgids_complete_in_every_catalog() {
+        // Issue #8: every shipped catalog carries the new menu and
+        // status strings with placeholders, parenthetical shortcuts,
+        // and menu mnemonics intact. (The two pure "{name}: {e}" /
+        // "{title}: {e}" prefixes are intentionally identical in
+        // every locale and are not in this list.)
+        let msgids = [
+            "Fee&ds",
+            "&Open Article...",
+            "&Back Up Data...",
+            "&Restore Data...",
+            "&User Guide",
+            "View &Changelog",
+            "Announce &Unread Count",
+            "Podcast &Archive...",
+            "YouTube &Account...",
+            "&Always Show Image Alt Text",
+            "&Never Show Image Alt Text",
+            "Use &Default Setting",
+            "Refresh &Feeds",
+            "De&leted Articles...",
+            "Read &Full Text",
+            "&Play Media",
+            "&Cast...",
+            "Stop &AirPlay Cast",
+            "&Translate Article",
+            "Open in Article &Window",
+            "Close &Window",
+            "Re&load",
+            "&Copy Text",
+            "&HTML View",
+            "Show in &HTML view",
+            "No article selected",
+            "Select an article first",
+            "Feed updated",
+            "Marked {count} articles read",
+            "{n} matches",
+            "Uncategorized ({count})",
+            "Go to Beginning (Ctrl+Home)",
+            "Rewind (Ctrl+Left)",
+            "Delete {count} Articles",
+            "Open {label}",
+        ];
+        let po_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("po");
+        for locale in [
+            "de", "es", "fr", "hi", "it", "ja", "nl", "nl_BE", "pl", "pt_BR", "pt_PT", "ru", "sv",
+            "zh_CN", "zh_TW",
+        ] {
+            let text = std::fs::read_to_string(po_dir.join(format!("{locale}.po"))).unwrap();
+            for msgid in msgids {
+                let ms = po_msgstr(&text, msgid)
+                    .unwrap_or_else(|| panic!("{locale}.po lacks {msgid:?}"));
+                assert!(!ms.trim().is_empty(), "{locale}.po {msgid:?} is empty");
+                assert_eq!(
+                    po_placeholders(&ms),
+                    po_placeholders(msgid),
+                    "{locale}.po {msgid:?} placeholder mismatch: {ms:?}"
+                );
+                if msgid.contains("(Ctrl+") {
+                    // Key names localize too (de "Strg+Links"), so
+                    // require the parenthetical shortcut shape,
+                    // not the English key names.
+                    assert!(
+                        ms.contains('(') && ms.contains('+') && ms.contains(')'),
+                        "{locale}.po {msgid:?} lost its shortcut text: {ms:?}"
+                    );
+                }
+                if po_mnemonic(msgid).is_some() {
+                    assert!(
+                        ms.contains('&'),
+                        "{locale}.po {msgid:?} lost its mnemonic: {ms:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn new_menu_mnemonics_do_not_collide_in_any_locale() {
+        // Issue #8: a newly translated label's access key must not
+        // collide with any other item in the same menu, in any
+        // shipped locale. (Collisions between two pre-existing
+        // translations predate this change and are not asserted.)
+        let menus: &[(&str, &[&str])] = &[
+            (
+                "File",
+                &[
+                    "&Open Article...",
+                    "Open Media &URL...",
+                    "Mark All Items as &Read",
+                    "Add &Category",
+                    "Remove C&ategory",
+                    "&Back Up Data...",
+                    "&Restore Data...",
+                    "Configure &Persistent Search...",
+                    "Add &Shortcuts...",
+                    "E&xit",
+                ],
+            ),
+            (
+                "Menubar",
+                &[
+                    "&File", "Fee&ds", "&Edit", "&View", "&Player", "&Tools", "&Help",
+                ],
+            ),
+            (
+                "Tools",
+                &[
+                    "Find a &Podcast or RSS Feed...",
+                    "Podcast &Archive...",
+                    "&Video Search...",
+                    "Filter &Rules...",
+                    "Import Site &Cookies...",
+                    "YouTube &Account...",
+                    "&Keyboard Shortcuts...",
+                    "&Settings...",
+                ],
+            ),
+            (
+                "Help",
+                &[
+                    "&User Guide",
+                    "View &Changelog",
+                    "Check for &Updates...",
+                    "Announce &Version",
+                    "Announce &Unread Count",
+                    "Report an &Issue on GitHub...",
+                    "&About",
+                ],
+            ),
+            (
+                "ListTail",
+                &[
+                    "Read &Full Text",
+                    "&Play Media",
+                    "&Cast...",
+                    "Stop &AirPlay Cast",
+                    "&Translate Article",
+                    "Open in Article &Window",
+                    "De&leted Articles...",
+                ],
+            ),
+            (
+                "ImgAlt",
+                &[
+                    "Use &Default Setting",
+                    "&Always Show Image Alt Text",
+                    "&Never Show Image Alt Text",
+                ],
+            ),
+            (
+                "ArticleFile",
+                &["Open in &Browser", "Re&load", "Close &Window"],
+            ),
+        ];
+        let new_msgids = [
+            "&Open Article...",
+            "&Back Up Data...",
+            "&Restore Data...",
+            "Fee&ds",
+            "Podcast &Archive...",
+            "YouTube &Account...",
+            "&Always Show Image Alt Text",
+            "&Never Show Image Alt Text",
+            "Use &Default Setting",
+            "De&leted Articles...",
+            "Read &Full Text",
+            "&Play Media",
+            "&Cast...",
+            "Stop &AirPlay Cast",
+            "&Translate Article",
+            "Open in Article &Window",
+            "&User Guide",
+            "View &Changelog",
+            "Announce &Unread Count",
+            "Close &Window",
+            "Re&load",
+        ];
+        let po_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("po");
+        for locale in [
+            "de", "es", "fr", "hi", "it", "ja", "nl", "nl_BE", "pl", "pt_BR", "pt_PT", "ru", "sv",
+            "zh_CN", "zh_TW",
+        ] {
+            let text = std::fs::read_to_string(po_dir.join(format!("{locale}.po"))).unwrap();
+            for (menu_name, items) in menus {
+                let mut by_mnemonic: Vec<(char, &str, String)> = Vec::new();
+                for msgid in *items {
+                    if let Some(ms) = po_msgstr(&text, msgid)
+                        && let Some(mn) = po_mnemonic(&ms)
+                    {
+                        by_mnemonic.push((mn, msgid, ms));
+                    }
+                }
+                for (mn, msgid, ms) in &by_mnemonic {
+                    if !new_msgids.contains(msgid) {
+                        continue;
+                    }
+                    for (other_mn, other_id, other_ms) in &by_mnemonic {
+                        if other_id != msgid && other_mn == mn {
+                            panic!(
+                                "{locale} {menu_name}: mnemonic {mn:?} of new {msgid:?} ({ms:?}) \
+                                 collides with {other_id:?} ({other_ms:?})"
+                            );
+                        }
+                    }
+                }
+            }
         }
     }
 
@@ -14092,7 +14678,7 @@ mod ui_parity_tests {
         let src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let main = std::fs::read_to_string(src_dir.join("main.rs")).unwrap();
         let smart = main
-            .find("append_item_with_data(&root, \"Smart Folders\"")
+            .find("&t(\"Smart Folders\")")
             .expect("Smart Folders root append missing");
         let uncat = main
             .find("append_item_with_data(&root, label, \"cat:Uncategorized\"")
@@ -14143,7 +14729,7 @@ mod ui_parity_tests {
         let start = main.find("fn rebuild_tree").unwrap();
         let window = &main[start..(start + 4000).min(main.len())];
         assert!(
-            window.contains("append_item_with_data(&root, \"All Articles\", String::new()"),
+            window.contains("append_item_with_data(&root, &t(\"All Articles\"), String::new()"),
             "no top-level All Articles node"
         );
         // Forgejo #6: the Deleted Articles node rides in the
@@ -14215,10 +14801,10 @@ mod ui_parity_tests {
         let impl_src = main.split("mod ui_parity_tests").next().unwrap();
         for needle in [
             "Checked {done} out of {total}",
-            "Error checking: {} ({done} out of {total})",
-            "Checked: {}",
-            "Error checking: {}",
-            "Refreshing feed: {}...",
+            "Error checking: {title} ({done} out of {total})",
+            "Checked: {title}",
+            "Error checking: {title}",
+            "Refreshing feed: {title}...",
             "Refreshing category: {path}...",
             "refresh_seen",
         ] {

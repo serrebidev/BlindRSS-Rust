@@ -32,7 +32,7 @@ pub fn open_article(title: &str, body: &str, url: Option<&str>, author: &str) {
 pub fn open_url(url: &str, rich: bool) {
     open_impl(
         url,
-        "Loading article...",
+        &t("Loading article..."),
         Some(url),
         Some(rich),
         true,
@@ -186,7 +186,7 @@ fn open_impl(
         .build();
     let layout = BoxSizer::builder(Orientation::Vertical).build();
     let rich = CheckBox::builder(&frame)
-        .with_label("Show in &HTML view")
+        .with_label(&t("Show in &HTML view"))
         .build();
     layout.add(&rich, 0, SizerFlag::All, 4);
     let reader = TextCtrl::builder(&frame)
@@ -263,7 +263,7 @@ fn open_impl(
         });
     }
     frame.set_sizer(layout, true);
-    frame.create_status_bar(1, 0, -1, "Article status");
+    frame.create_status_bar(1, 0, -1, &t("Article status"));
     let url = url.unwrap_or("").to_string();
     rich.enable(web.is_some() && !url.is_empty());
     // Menus match Python's article_window.py (Batch 41a /
@@ -272,37 +272,41 @@ fn open_impl(
     let file_menu = Menu::builder()
         .append_item(
             4002,
-            "Open in &Browser",
-            "Open this address in your web browser",
+            &t("Open in &Browser"),
+            &t("Open this address in your web browser"),
         )
-        .append_item(4001, "Re&load", "Fetch this page again")
+        .append_item(4001, &t("Re&load"), &t("Fetch this page again"))
         .append_separator()
-        .append_item(4006, "Close &Window\tCtrl+W", "Close this article window")
+        .append_item(
+            4006,
+            &format!("{}\tCtrl+W", t("Close &Window")),
+            &t("Close this article window"),
+        )
         .build();
     let edit_menu = Menu::builder()
         .append_item(
             4004,
-            "&Copy Text",
-            "Copy the whole article to the clipboard",
+            &t("&Copy Text"),
+            &t("Copy the whole article to the clipboard"),
         )
         .append_item(
             4003,
-            "Copy &Link",
-            "Copy this article's address to the clipboard",
+            &t("Copy &Link"),
+            &t("Copy this article's address to the clipboard"),
         )
         .build();
     let view_menu = Menu::builder()
         .append_check_item(
             4005,
-            "&HTML View\tCtrl+Shift+H",
-            "Show the page as formatted HTML instead of plain text",
+            &format!("{}\tCtrl+Shift+H", t("&HTML View")),
+            &t("Show the page as formatted HTML instead of plain text"),
         )
         .build();
     frame.set_menu_bar(
         MenuBar::builder()
-            .append(file_menu, "&File")
-            .append(edit_menu, "&Edit")
-            .append(view_menu, "&View")
+            .append(file_menu, &t("&File"))
+            .append(edit_menu, &t("&Edit"))
+            .append(view_menu, &t("&View"))
             .build(),
     );
     let cached = Rc::new(RefCell::new(None::<String>));
@@ -354,7 +358,7 @@ fn open_impl(
                 }
                 if let Some(html) = cached.borrow().as_ref() {
                     if let Some(view) = web.as_ref() {
-                        *rich_status.borrow_mut() = "HTML article loaded".into();
+                        *rich_status.borrow_mut() = t("HTML article loaded");
                         focus_after_render.set(reader.has_focus() || view.has_focus());
                         reader.show(false);
                         view.show(true);
@@ -372,7 +376,7 @@ fn open_impl(
             generation.set(generation.get() + 1);
             let token = generation.get();
             *pending.borrow_mut() = Some((token, want_rich, std::time::Instant::now()));
-            frame.set_status_text("Loading article...", 0);
+            frame.set_status_text(&t("Loading article..."), 0);
             let tx = tx.clone();
             let url = url.clone();
             let title = title.clone();
@@ -503,7 +507,7 @@ fn open_impl(
                         frame.set_title(&format!("BlindRSS - {page_title}"));
                     }
                     if let Some(view) = web.as_ref() {
-                        *rich_status.borrow_mut() = "HTML article loaded".into();
+                        *rich_status.borrow_mut() = t("HTML article loaded");
                         focus_after_render.set(reader.has_focus() || view.has_focus());
                         reader.show(false);
                         view.show(true);
@@ -529,7 +533,7 @@ fn open_impl(
                     if !page_title.is_empty() {
                         frame.set_title(&format!("BlindRSS - {page_title}"));
                     }
-                    frame.set_status_text("Article loaded", 0);
+                    frame.set_status_text(&t("Article loaded"), 0);
                 }
                 Err(error) => {
                     // URL windows show Python's readable
@@ -538,7 +542,7 @@ fn open_impl(
                     // status-only behaviour.
                     if start_load && html {
                         if let Some(view) = web.as_ref() {
-                            *rich_status.borrow_mut() = "This page could not be read.".into();
+                            *rich_status.borrow_mut() = t("This page could not be read.");
                             focus_after_render.set(reader.has_focus() || view.has_focus());
                             reader.show(false);
                             view.show(true);
@@ -549,7 +553,7 @@ fn open_impl(
                         let text = failure_text(&source_h, &error);
                         *current_text_h.borrow_mut() = text.clone();
                         reader.set_value(&text);
-                        frame.set_status_text("This page could not be read.", 0);
+                        frame.set_status_text(&t("This page could not be read."), 0);
                     } else {
                         frame.set_status_text(&error, 0);
                     }

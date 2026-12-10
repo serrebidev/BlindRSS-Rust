@@ -7432,3 +7432,867 @@ msgstr "タイトル: 何がうまくいかなかったか、または何をし�
 
 msgid "Describe what you did, what happened, and what you expected.\nYour browser then opens GitHub with this filled in. Sign in and press Create."
 msgstr "何をしたか、何が起きたか、何を期待していたかを書いてください。\nその後、ブラウザーで GitHub が開き、この内容が入力されています。サインインして「Create」を押してください。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Always Show Image Alt Text"
+msgstr "画像の代替テキストを常に表示(&A)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Back Up Data..."
+msgstr "データをバックアップ(&B)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Cast..."
+msgstr "送信(&C)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Copy Text"
+msgstr "テキストをコピー(&C)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&HTML View"
+msgstr "HTMLビュー(&H)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Never Show Image Alt Text"
+msgstr "画像の代替テキストを常に表示しない(&N)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Open Article..."
+msgstr "記事を開く(&O)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Play Media"
+msgstr "メディアを再生(&M)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Restore Data..."
+msgstr "データを復元(&E)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Translate Article"
+msgstr "記事を翻訳(&T)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&User Guide"
+msgstr "ユーザーガイド(&G)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Account changed; refresh to sync its feeds"
+msgstr "アカウントが変更されました。フィードを同期するには更新してください"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Add BlindRSS shortcuts to the desktop, Start menu or taskbar"
+msgstr "BlindRSSのショートカットをデスクトップ、スタートメニュー、タスクバーに追加"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added to play queue"
+msgstr "再生キューに追加しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {count} article(s) to the play queue"
+msgstr "{count}件の記事を再生キューに追加しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {title}"
+msgstr "{title}を追加しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {target}..."
+msgstr "{target}を追加中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {url}..."
+msgstr "{url}を追加中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adjust the equalizer"
+msgstr "イコライザーを調整"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "AirPlay cast stopping"
+msgstr "AirPlayキャストを停止中"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce &Unread Count"
+msgstr "未読数を読み上げる(&N)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce how many articles and podcasts are unread"
+msgstr "未読の記事とポッドキャストの数を読み上げる"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce the version"
+msgstr "バージョンを読み上げる"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article already has media"
+msgstr "この記事にはすでにメディアがあります"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link"
+msgstr "この記事にはリンクがありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link to scan"
+msgstr "この記事にはスキャンするリンクがありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no media or link"
+msgstr "この記事にはメディアもリンクもありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article is already in the target language"
+msgstr "この記事はすでに目標言語になっています"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article loaded"
+msgstr "記事を読み込みました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article retention is unlimited — nothing to prune"
+msgstr "記事の保持期限は無制限です。削除するものはありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article status"
+msgstr "記事の状態"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article translated"
+msgstr "記事を翻訳しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Audio detected and added"
+msgstr "音声を検出して追加しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Automatic refresh paused"
+msgstr "自動更新を一時停止しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Backing up data..."
+msgstr "データをバックアップ中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Cast: {e}"
+msgstr "キャスト: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category could not be moved (name taken at the destination)"
+msgstr "カテゴリを移動できませんでした（宛先で名前が使用中です）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category not deleted (missing, or a name collision blocks it)"
+msgstr "カテゴリを削除できませんでした（存在しないか、名前の競合があります）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category updated"
+msgstr "カテゴリを更新しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {full} created"
+msgstr "カテゴリ {full} を作成しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} and its {n} feed(s) deleted"
+msgstr "カテゴリ {path} とその {n} 件のフィードを削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} deleted"
+msgstr "カテゴリ {path} を削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Check Forgejo for a newer release"
+msgstr "Forgejoで新しいバージョンを確認"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close &Window"
+msgstr "ウィンドウを閉じる(&W)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close this article window"
+msgstr "この記事ウィンドウを閉じる"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copied"
+msgstr "コピーしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy failed"
+msgstr "コピーに失敗しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy the whole article to the clipboard"
+msgstr "記事全体をクリップボードにコピー"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy this article's address to the clipboard"
+msgstr "この記事のアドレスをクリップボードにコピー"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not add {url}: {e}"
+msgstr "{url}を追加できませんでした: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open account cache: {e}"
+msgstr "アカウントキャッシュを開けませんでした: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open database: {e}"
+msgstr "データベースを開けませんでした: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not save reader mode: {e}"
+msgstr "リーダーモードを保存できませんでした: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not write file: {e}"
+msgstr "ファイルに書き込めませんでした: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "De&leted Articles..."
+msgstr "削除済みの記事(&D)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete category: {e}"
+msgstr "カテゴリを削除: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete {count} Articles"
+msgstr "{count}件の記事を削除"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Audio: no audio found"
+msgstr "音声を検出: 音声が見つかりませんでした"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Feeds on Page: {message}"
+msgstr "ページ上のフィードを検出: {message}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detecting feeds on {url}..."
+msgstr "{url}上のフィードを検出中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Download: {e}"
+msgstr "ダウンロード: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}"
+msgstr "{path}をダウンロードしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}; could not remember file: {e}"
+msgstr "{path}をダウンロードしました。ファイルを覚えられませんでした: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloading..."
+msgstr "ダウンロード中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloads are disabled — enable them in Settings"
+msgstr "ダウンロードは無効です。設定で有効にしてください"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Export failed: {e}"
+msgstr "エクスポートに失敗しました: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported to {path}"
+msgstr "{path}にエクスポートしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported {path} to {file}"
+msgstr "{path}を{file}にエクスポートしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Favorite"
+msgstr "お気に入り"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fee&ds"
+msgstr "フィード(&D)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed Properties..."
+msgstr "フィードのプロパティ..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed URL copied"
+msgstr "フィードのURLをコピーしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed category set"
+msgstr "フィードのカテゴリを設定しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed title reset"
+msgstr "フィードのタイトルをリセットしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed updated"
+msgstr "フィードを更新しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds and categories"
+msgstr "フィードとカテゴリ"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds whose latest refresh failed"
+msgstr "最新の更新に失敗したフィード"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch and read a web article by URL"
+msgstr "URLからウェブ記事を取得して読む"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch this page again"
+msgstr "このページを再取得"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetching full text..."
+msgstr "全文を取得中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Find feeds on a web page"
+msgstr "ウェブページ上のフィードを探す"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Finding playable media..."
+msgstr "再生可能なメディアを探しています..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Found: {line}"
+msgstr "見つかりました: {line}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text (YouTube)"
+msgstr "全文 (YouTube)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source})"
+msgstr "全文 ({source})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source}, cached)"
+msgstr "全文 ({source}、キャッシュ済み)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text fetched (rich view)"
+msgstr "全文を取得しました（リッチ表示）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: nothing extracted"
+msgstr "全文を利用できません: 何も抽出されませんでした"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: {reason}"
+msgstr "全文を利用できません: {reason}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text: {e}"
+msgstr "全文: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go back to the beginning of the current file"
+msgstr "現在のファイルの先頭へ移動"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go to Beginning (Ctrl+Home)"
+msgstr "先頭へ移動 (Ctrl+Home)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML article loaded"
+msgstr "HTML記事を読み込みました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML reader is unavailable on this system"
+msgstr "このシステムではHTMLリーダーを使用できません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: always for this feed"
+msgstr "画像の代替テキスト: このフィードでは常に表示"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: never for this feed"
+msgstr "画像の代替テキスト: このフィードでは常に表示しない"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: using the global setting for this feed"
+msgstr "画像の代替テキスト: このフィードではグローバル設定を使用"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image link copied"
+msgstr "画像リンクをコピーしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Import subscriptions from a Takeout ZIP"
+msgstr "Takeout ZIPから購読をインポート"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing OPML..."
+msgstr "OPMLをインポート中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing YouTube Takeout..."
+msgstr "YouTube Takeoutをインポート中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Installing missing tools: {tools}..."
+msgstr "不足しているツールをインストール中: {tools}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Line {line} of {total}"
+msgstr "{total}行中{line}行目"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loaded {path}"
+msgstr "{path}を読み込みました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading article..."
+msgstr "記事を読み込み中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading queue entry..."
+msgstr "キューの項目を読み込み中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Looking for cast devices..."
+msgstr "キャストデバイスを探しています..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Mark every shown article read"
+msgstr "表示中のすべての項目を既読にする"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} article(s) {state}"
+msgstr "{count}件の記事を{state}にしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} articles read"
+msgstr "{count}件の記事を既読にしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marking all read..."
+msgstr "すべて既読にしています..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "New category: {e}"
+msgstr "新しいカテゴリ: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No AirPlay cast is running"
+msgstr "実行中のAirPlayキャストはありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No article selected"
+msgstr "記事が選択されていません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No audio found"
+msgstr "音声が見つかりませんでした"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No category is selected. Select a category in the tree first."
+msgstr "カテゴリが選択されていません。まずツリーでカテゴリを選択してください。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No change history for this article"
+msgstr "この記事には変更履歴がありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No database"
+msgstr "データベースがありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No deleted articles"
+msgstr "削除済みの記事はありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed is selected. Select a feed in the tree first."
+msgstr "フィードが選択されていません。まずツリーでフィードを選択してください。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed selected"
+msgstr "フィードが選択されていません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feeds in that category"
+msgstr "そのカテゴリにはフィードがありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No image in this article"
+msgstr "この記事には画像がありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No next queue entry"
+msgstr "キューの次の項目はありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No previous queue entry"
+msgstr "キューの前の項目はありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No providers configured"
+msgstr "プロバイダーが設定されていません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No selected article content to copy"
+msgstr "コピーする選択中の記事内容がありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Nothing to translate"
+msgstr "翻訳するものがありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications off for this feed"
+msgstr "このフィードの通知はオフです"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications on for this feed"
+msgstr "このフィードの通知はオンです"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open in Article &Window"
+msgstr "記事ウィンドウで開く(&W)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open the BlindRSS user guide"
+msgstr "BlindRSSユーザーガイドを開く"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open this address in your web browser"
+msgstr "このアドレスをウェブブラウザで開く"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open {label}"
+msgstr "{label}を開く"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play a media URL in the player"
+msgstr "メディアURLをプレーヤーで再生"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the next queue entry"
+msgstr "キューの次の項目を再生"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the previous queue entry"
+msgstr "キューの前の項目を再生"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play: {e}"
+msgstr "再生: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Podcast &Archive..."
+msgstr "ポッドキャストのアーカイブ(&A)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} article(s); delete failed: {e}"
+msgstr "{done}件の記事を処理しました。削除に失敗: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} selected article(s)"
+msgstr "選択された{done}件の記事を処理しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Provider: {e}"
+msgstr "プロバイダー: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Prune: {e}"
+msgstr "削除: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Pruned {n} old article(s)"
+msgstr "{n}件の古い記事を削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Re&load"
+msgstr "再読み込み(&R)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read &Full Text"
+msgstr "全文を読む(&F)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read the release history for every version"
+msgstr "各バージョンのリリース履歴を読む"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read: {title}"
+msgstr "既読: {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reading YouTube Takeout..."
+msgstr "YouTube Takeoutを読込中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recommendations"
+msgstr "おすすめ"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recover old podcast episodes from the Wayback Machine"
+msgstr "Wayback Machineから古いポッドキャストのエピソードを復旧"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh &Feeds"
+msgstr "フィードを更新(&F)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh complete: {batch_total} new articles"
+msgstr "更新が完了しました: {batch_total}件の新しい記事"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refreshing category: {path}..."
+msgstr "カテゴリを更新中: {path}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Remove the selected category (feeds move up)"
+msgstr "選択中のカテゴリを削除（フィードは上位に移動します）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed from play queue"
+msgstr "再生キューから削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {count} article(s) from the play queue"
+msgstr "{count}件の記事を再生キューから削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {title}"
+msgstr "{title}を削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescan Archive"
+msgstr "アーカイブを再スキャン"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescanning archive..."
+msgstr "アーカイブを再スキャン中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reset title: {e}"
+msgstr "タイトルをリセット: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore from a backup ZIP"
+msgstr "バックアップZIPから復元"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore staged — restart BlindRSS to apply it"
+msgstr "復元を準備しました。適用するにはBlindRSSを再起動してください"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore: {e}"
+msgstr "復元: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich HTML retrieved from cache"
+msgstr "キャッシュからリッチHTMLを取得しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich full text unavailable; showing feed content"
+msgstr "リッチ全文は利用できません。フィードの内容を表示しています"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rules that act on new articles"
+msgstr "新しい記事に作用するルール"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Save a backup ZIP"
+msgstr "バックアップZIPを保存"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Saved searches across all articles"
+msgstr "すべての記事に対する保存済み検索"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Scanning for audio..."
+msgstr "音声をスキャン中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search for a podcast or RSS feed to subscribe to"
+msgstr "購読するポッドキャストまたはRSSフィードを検索"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search videos across sites with yt-dlp"
+msgstr "yt-dlpでサイト横断的に動画を検索"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select a smart folder in the tree first"
+msgstr "まずツリーでスマートフォルダを選択してください"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select an article first"
+msgstr "まず記事を選択してください"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Set Feed Category..."
+msgstr "フィードのカテゴリを設定..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show in &HTML view"
+msgstr "HTMLビューで表示(&S)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show the page as formatted HTML instead of plain text"
+msgstr "ページをプレーンテキストではなく書式付きHTMLとして表示"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sign in to a YouTube account"
+msgstr "YouTubeアカウントにサインイン"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder created"
+msgstr "スマートフォルダを作成しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder deleted"
+msgstr "スマートフォルダを削除しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder updated"
+msgstr "スマートフォルダを更新しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort ascending"
+msgstr "昇順に並べ替え"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort descending"
+msgstr "降順に並べ替え"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop &AirPlay Cast"
+msgstr "AirPlayキャストを停止(&S)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop refreshing"
+msgstr "更新を停止"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sync Providers"
+msgstr "プロバイダーを同期"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing provider..."
+msgstr "プロバイダーを同期中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing {started} provider(s)..."
+msgstr "{started}件のプロバイダーを同期中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That does not look like a media URL"
+msgstr "それはメディアURLのようではありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That feed is already subscribed"
+msgstr "そのフィードはすでに購読中です"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That hotkey combination is not usable; keeping the current one"
+msgstr "そのキーの組み合わせは使用できません。現在の設定を維持します"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That result has no subscription target"
+msgstr "その結果には購読先がありません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "This page could not be read."
+msgstr "このページは読み取れませんでした。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translate: {e}"
+msgstr "翻訳: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translating..."
+msgstr "翻訳中..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translation is disabled — enable it in Settings"
+msgstr "翻訳は無効です。設定で有効にしてください"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Uncategorized ({count})"
+msgstr "カテゴリなし ({count})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Use &Default Setting"
+msgstr "デフォルト設定を使用(&D)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View &Changelog"
+msgstr "変更履歴を表示(&C)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit keyboard shortcuts"
+msgstr "キーボードショートカットを表示・編集"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit the play queue"
+msgstr "再生キューを表示・編集"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube &Account..."
+msgstr "YouTubeアカウント(&Y)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube Takeout import complete."
+msgstr "YouTube Takeoutのインポートが完了しました。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg and ffprobe installed: {path}"
+msgstr "ffmpegとffprobeをインストールしました: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg install: {e}"
+msgstr "ffmpegのインストール: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg installed"
+msgstr "ffmpegをインストールしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "read"
+msgstr "既読"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "unread"
+msgstr "未読"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed"
+msgstr "yt-dlpをインストールしました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed: {path}"
+msgstr "yt-dlpをインストールしました: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{label}: no player is open"
+msgstr "{label}: プレーヤーが開いていません"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {e}"
+msgstr "{name}: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {feeds} feeds, {new} new articles"
+msgstr "{name}: {feeds}件のフィード、{new}件の新しい記事"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{n} matches"
+msgstr "{n}件の一致"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: archive rescan added {new}"
+msgstr "{title}: アーカイブの再スキャンで{new}件を追加しました"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: {e}"
+msgstr "{title}: {e}"

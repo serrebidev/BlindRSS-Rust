@@ -119,7 +119,7 @@ Base-interface method groups (54) and where they stand in Rust core:
 | Single instance, runtime env, self-test | single_instance.py; runtime_env.py; runtime_self_test.py | **missing** |
 | Platform integration (Windows/macOS) | windows_integration.py; macos_integration.py | **missing** |
 | Screen-reader announcements | screen_reader_announce.py | **partial** — status-bar text; no dedicated announce channel yet |
-| i18n (17 locales) + po compile | i18n.py; po_compile.py | **partial** — PO parser + catalog load + language resolution done; v0.1.21 wired the catalog into the app (crate::tr) and wrapped the Settings/dialog/player control labels (63 literals) — entries translate where the msgid matches Python's; menu titles, field labels, status and announcement strings are not yet wrapped, and the .mo compile step is still missing (the PO parser reads .po directly, so .mo is a packaging concern only) |
+| i18n (17 locales) + po compile | i18n.py; po_compile.py | **partial** — PO parser + catalog load + language resolution done; v0.1.21 wired the catalog into the app (crate::tr) and wrapped the Settings/dialog/player control labels (63 literals) — entries translate where the msgid matches Python's; menu titles, field labels, status and announcement strings are not yet wrapped (superseded for the main window by the issue #8 resolution below; dialog/player announcement strings remain partially wrapped), and the .mo compile step is superseded by patois build-time compilation (see Patois adoption) |
 | Help system (80 top-level topics; guide in 17 locales) | help_topics.py; docs/help/*.md | **partial** — guide loader with locale fallback, topic split, plain-text viewer dialog done; context-sensitive help mapping (help_topics.py: topic per dialog/command) not wired; release zips do not bundle the guide/locale assets yet |
 | Shortcuts registry (70 actions, remappable) | shortcuts.py 439; gui/shortcut_keys.py; gui/hotkeys.py | **partial** — full registry extracted from Python, normalisation/conflicts, overrides dialog; live key dispatch for the main-window commands since v0.1.13 (see §7.5); remaining commands dispatch as their features land |
 
@@ -9417,3 +9417,68 @@ What landed: a real top-level "Deleted Articles" tree node after Favorites (Pyth
 Exactly what differs from Python: paging order is the SQL display order across the whole view (the Rust G03 model for every view), where Python fetches newest-deleted pages and then re-sorts the loaded window in memory — the visible result matches whenever the loaded window is the whole view or the sort is date-descending, and differs only in which rows a mid-list page boundary falls on for other sorts. The legacy Deleted dialog remains as a secondary surface (article context menu) with the same restore/purge operations; Python has no such dialog. Auto full-text still runs over a deleted article's URL through the ordinary reader path, as it does for any selected article.
 
 Tests (deterministic, offline): `crates/core/tests/deleted_view_slice.rs` (`deleted_view_pages_every_snapshot_in_display_order`, `deleted_view_title_fallbacks_like_python`, `deleted_view_ignores_read_filter_but_applies_media_filter`, `deleted_view_search_covers_snapshot_fields_and_title_only`, `deleted_view_sorts_by_name_ascending`, `restore_is_atomic_and_replaces_an_existing_row`, `purge_hides_the_row_but_keeps_refresh_suppression`, `deleted_view_id_is_never_a_feed_scope_for_mark_all`), plus app-side assertions in `python_remembered_views_restore_through_app_routing`, `view_query_maps_tree_values_to_scopes`, `deleted_view_never_takes_feed_scoped_effects` and `tree_is_flat_with_a_top_level_all_articles_node`. The generated SQL and the rollback semantics were additionally simulated against a scratch SQLite database (Python stdlib) pending the runner gate.
+
+## Issue #8 — main menu and common interface feedback translated (2026-12-10)
+
+Forgejo issue #8 (audit at main `c98d6cc`): the patois catalogs
+were embedded (15 locales) but the main menu and routine status
+feedback still supplied English literals. Resolved on branch
+`fix/i18n-menus-feedback` (base `f7ac7ca`); runner CI and a
+non-English NVDA pass are still pending, so this is implemented,
+not yet verified.
+
+- Routing: every main-menu-bar title and item (labels and help
+  texts), the tree/list/reader context menus, the tray menu, and
+  the article window's File/Edit/View menus, checkbox, and status
+  lines now pass through `patois::t()` at construction, so the
+  visible label and the accessible name match in the selected
+  locale. Built-in tree labels (`All Articles`, `Favorites`,
+  `Smart Folders`, `Recommendations`, and the display-only
+  `Uncategorized ({count})` node label; the stored category
+  sentinel stays English per the data contract) and the Search
+  button label are translated too.
+- Status feedback: all literal `set_status_text` / `announce`
+  calls in `main.rs` and the article window's status lines go
+  through `t()`. Formatted messages are whole catalog templates
+  with named placeholders substituted after translation
+  (`t("Marked {count} articles read").replace("{count}", ...)`),
+  the pattern `dialogs.rs` already used, so word order follows
+  the target language.
+- Accelerators and shortcuts: wx `\t` accelerators are
+  code-supplied on the translated base
+  (`&format!("{}\tCtrl+X", t("Cu&t"))`, Python's Edit-menu
+  pattern), never part of the msgid. Parenthetical transport
+  text such as `(Ctrl+Home)` stays inside the msgid and in every
+  translation. Because labels are translated at construction,
+  `refresh_shortcut_menu_labels()` still captures the built
+  label as its base, so rebound shortcut suffixes land on the
+  translated text (pinned by a test).
+- Catalogs: 216 msgids that `t()` already used or now uses were
+  missing exact entries (the Python catalogs are byte-identical
+  here, so they supplied none of these). All 15 locales now
+  carry genuine translations for them; pl/ru already held 22, so
+  194 were appended there and 216 in each of the other 13 locales
+  (189 new template entries in `blindrss.pot`). New translations keep
+  placeholders, shortcut text, and a menu mnemonic where the
+  source has one, and a per-locale scan asserts no new mnemonic
+  collides inside its menu. The two pure prefix templates
+  `{name}: {e}` / `{title}: {e}` are identical in every locale
+  by construction. Per `app/po/README.md`, these fills are
+  translator-review drafts, not overwrites of existing text.
+- Tests (app): Spanish/German lookup, formatted substitution,
+  split-accelerator, and rebound-suffix assertions inside the
+  one locale-switching patois test;
+  `menus_route_labels_through_t_with_split_accelerators`,
+  `new_menu_and_status_msgids_complete_in_every_catalog`, and
+  `new_menu_mnemonics_do_not_collide_in_any_locale`; two
+  source-shape tests updated to the `&t("All Articles")` /
+  `&t("Smart Folders")` forms and the named-placeholder refresh
+  status forms.
+- Not done here: dialog/player-internal status strings outside
+  the main window and article window, the failure-article body
+  text in the article window, and core-built worker note
+  strings. Physical verification still required: build in
+  Spanish (Settings > Interface language), restart, and confirm
+  with NVDA that menu names, the Search button, tree built-ins,
+  and status messages are spoken in Spanish with working access
+  keys (Alt+F, then the translated File mnemonics).
