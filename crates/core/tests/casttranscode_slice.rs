@@ -220,7 +220,9 @@ fn stop_hls_relay_removes_both_rendition_directories() {
 #[test]
 fn ladder_retries_rejected_copy_relay_once_as_transcoded() {
     use std::cell::RefCell;
-    let calls = RefCell::new(Vec::new());
+    use std::rc::Rc;
+    let calls = Rc::new(RefCell::new(Vec::new()));
+    let calls_in_relay = Rc::clone(&calls);
     let mut chain = ChromecastLoadChain::new(
         "http://x.test/movie.ts",
         ProbeResult {
@@ -229,8 +231,8 @@ fn ladder_retries_rejected_copy_relay_once_as_transcoded() {
             is_live: false,
         },
         None,
-        |_source: &str, _live: bool, mode: RelayMode| -> Result<String, String> {
-            calls.borrow_mut().push(mode);
+        move |_source: &str, _live: bool, mode: RelayMode| -> Result<String, String> {
+            calls_in_relay.borrow_mut().push(mode);
             Ok(format!("http://relay.test/{}.m3u8", mode.suffix()))
         },
     );
