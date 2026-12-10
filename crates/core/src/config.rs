@@ -136,8 +136,8 @@ pub fn copy_file_if_missing(source: &Path, target: &Path) -> bool {
 /// `view_id` is `None` for the All Articles view, `cat:<path>`
 /// for a category, `smart:<id>` for a smart folder, a plain feed
 /// id otherwise, or `favorites:all` / `deleted:all` for Python's
-/// special views (the Rust tree has no node for those; see the
-/// app-side mapping). `read_filter` is 0 = all, 1 = unread,
+/// special views (both have Rust tree nodes). `read_filter` is
+/// 0 = all, 1 = unread,
 /// 2 = read.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RememberedView {

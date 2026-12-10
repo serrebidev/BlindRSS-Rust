@@ -171,17 +171,16 @@ fn search_leaves_panel(
 
 /// Map a stored `last_selected_feed` value (shared Python format,
 /// Audit 8 G20) to the startup state: the Rust tree selection and
-/// the read filter. Favorites has a real tree node (Audit 8
-/// G06); Deleted has none (it is a dialog), so it restores as
-/// the All view; the stored value itself is left untouched in
-/// the config until the user selects a view.
+/// the read filter. Favorites and Deleted both have real tree
+/// nodes (Audit 8 G06; Forgejo #6), so a stored `deleted:all` —
+/// including one migrated from Python — restores onto the
+/// Deleted Articles node like any other built-in view.
 fn restored_view_state(raw: &str) -> (Option<String>, u8) {
     let view = blindrss_core::config::decode_remembered_view(raw);
-    let selected = match view.view_id.as_deref() {
-        Some("deleted:all") => None,
-        other => other.map(|s| s.to_string()),
-    };
-    (selected, view.read_filter)
+    (
+        view.view_id.as_deref().map(|s| s.to_string()),
+        view.read_filter,
+    )
 }
 
 /// The shared-format value to store for a tree selection (Audit 8
@@ -669,6 +668,13 @@ pub(crate) fn mark_article_read(
 /// so the caller can propagate to a hosted provider after
 /// releasing the state borrow.
 fn mark_selected_read_opened(st: &mut State, frame: &Frame) -> Option<Article> {
+    // Deleted view: the row is a tombstone snapshot, not a live
+    // article — reading it here must not mark anything (the
+    // snapshot keeps its deletion-time read state until a
+    // restore makes it live again).
+    if state_is_deleted_view(st) {
+        return None;
+    }
     let idx = st.selected_article?;
     let a = st.articles.get(idx)?.clone();
     if let Some(db) = st.db.as_ref() {
@@ -2682,6 +2688,7 @@ const M_FAVORITE: i32 = 2123;
 const M_MARKALL: i32 = 2124;
 const M_DELETE_ARTICLE: i32 = 2125;
 const M_DELETED: i32 = 2126;
+const M_RESTORE_ARTICLE: i32 = 2253;
 const M_PLAY: i32 = 2127;
 const M_DOWNLOAD: i32 = 2128;
 const M_CAST: i32 = 2129;
@@ -2933,6 +2940,35 @@ fn retain_failed_deleted_rows(rows: Vec<Article>, succeeded: &[(String, String)]
         .collect()
 }
 
+/// Whether the state's current view is the Deleted Articles
+/// built-in view (`deleted:all` / `deleted:*`, core
+/// `is_deleted_view_id`). Checked by every feed-scoped
+/// action below: the view is never a feed, so hosted-archive
+/// refill, Mark All Read scopes, per-feed tree actions and
+/// live-article state changes (read/favorite) must not route
+/// through it as one.
+fn state_is_deleted_view(state: &State) -> bool {
+    state
+        .selected_feed
+        .as_deref()
+        .is_some_and(blindrss_core::db::is_deleted_view_id)
+}
+
+/// Status text for a live-article state change attempted from
+/// the Deleted view: the tombstone snapshot keeps the state it
+/// had at deletion time, so the change can only apply after a
+/// restore. Spoken instead of pretending it happened.
+const DELETED_VIEW_RESTORE_FIRST: &str = "This is a deleted article. Restore it first.";
+
+fn state_guard_deleted_view(state: &State, frame: &Frame) -> bool {
+    if state_is_deleted_view(state) {
+        frame.set_status_text(DELETED_VIEW_RESTORE_FIRST, 0);
+        true
+    } else {
+        false
+    }
+}
+
 /// Display title for a Deleted Articles row (Python falls back
 /// to the URL, then a placeholder, for identity-only tombstones
 /// with no snapshot title).
@@ -3122,6 +3158,9 @@ fn feed_affects_view(selected: Option<&str>, feed_id: &str, category: Option<&st
     match selected {
         None => true,
         Some("favorites:all") => false,
+        // Fresh articles never enter the Deleted view (refresh
+        // inserts live rows; tombstones only grow by deleting).
+        Some(view) if blindrss_core::db::is_deleted_view_id(view) => false,
         Some(view) if view == blindrss_core::youtube_account::RECOMMENDATIONS_FEED_ID => false,
         Some(view) => {
             if let Some(path) = view.strip_prefix("cat:") {
@@ -3485,6 +3524,18 @@ fn rebuild_tree(state: &mut State, tree: &TreeCtrl) {
     // node whenever the provider supports favorites, which
     // every backend does. Item data is the shared view id.
     tree.append_item_with_data(&root, "Favorites", "favorites:all".to_string(), None, None);
+    // Deleted Articles view (Forgejo #6): Python appends the
+    // node right after Favorites whenever the provider supports
+    // restoring deleted articles (every backend here does, as
+    // with Favorites above). Item data is the shared view id;
+    // the label is the node's accessible name in the tree.
+    tree.append_item_with_data(
+        &root,
+        "Deleted Articles",
+        blindrss_core::db::DELETED_VIEW_ID.to_string(),
+        None,
+        None,
+    );
     // Uncategorized is a real node (Python's local provider):
     // feeds with no category — or carrying the sentinel — group
     // under it, and selecting it lists only their articles. The
@@ -3665,7 +3716,11 @@ fn setup_article_columns(list: &ListCtrl) {
 /// a plain feed id present in the feed map).
 fn single_feed_view_id(state: &State) -> Option<String> {
     let sel = state.selected_feed.as_deref()?;
-    if sel == "favorites:all" || sel.starts_with("cat:") || sel.starts_with("smart:") {
+    if sel == "favorites:all"
+        || sel.starts_with("cat:")
+        || sel.starts_with("smart:")
+        || blindrss_core::db::is_deleted_view_id(sel)
+    {
         return None;
     }
     if state.feeds.iter().any(|f| f.id == sel) {
@@ -3758,6 +3813,7 @@ fn view_query(state: &State) -> blindrss_core::db::ArticleQuery {
     let scope = match state.selected_feed.as_deref() {
         None => ViewScope::All,
         Some("favorites:all") => ViewScope::Favorites,
+        Some(f) if blindrss_core::db::is_deleted_view_id(f) => ViewScope::Deleted,
         Some(f) => match f.strip_prefix("cat:") {
             Some(path) => ViewScope::Category(path.to_string()),
             None => match f.strip_prefix("smart:") {
@@ -4145,6 +4201,7 @@ fn run_mark_all(
             !f.starts_with("cat:")
                 && !f.starts_with("smart:")
                 && f != "favorites:all"
+                && !blindrss_core::db::is_deleted_view_id(f)
                 && f != blindrss_core::youtube_account::RECOMMENDATIONS_FEED_ID
         });
         let is_cat_view = filter.as_deref().is_some_and(|f| f.starts_with("cat:"));
@@ -4198,8 +4255,15 @@ fn run_mark_all(
         // The wrappers' scopes always cover the displayed view
         // (global covers everything; the context scope IS the
         // current view), so the shown rows flip with the store.
-        for a in st.articles.iter_mut() {
-            a.is_read = true;
+        // Exception: from the Deleted view a global Mark All
+        // Read still marks live articles, but the shown
+        // tombstone snapshots keep their deletion-time state —
+        // flipping them here would claim a change the store
+        // never made.
+        if !state_is_deleted_view(&st) {
+            for a in st.articles.iter_mut() {
+                a.is_read = true;
+            }
         }
     }
     frame.set_status_text(&format!("Marked {count} articles read"), 0);
@@ -4494,9 +4558,12 @@ fn refill_inner(state: &mut State, list: &ListCtrl) {
     // view loads whole and runs the in-memory pipeline,
     // like Python's provider returns; a feed with no
     // stored episodes keeps the paged path below.
-    if let Some(feed_id) = filter
-        .filter(|f| *f != "favorites:all" && !f.starts_with("cat:") && !f.starts_with("smart:"))
-    {
+    if let Some(feed_id) = filter.filter(|f| {
+        *f != "favorites:all"
+            && !f.starts_with("cat:")
+            && !f.starts_with("smart:")
+            && !blindrss_core::db::is_deleted_view_id(f)
+    }) {
         let scope = blindrss_core::archive_store::scope_for_config(&cfg);
         if !scope.is_empty()
             && blindrss_core::archive_store::has_entries(&db_path(), &scope, feed_id)
@@ -6149,6 +6216,74 @@ fn main() {
                 return;
             }
             let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
+            // Deleted view (Forgejo #6): Delete means PERMANENT
+            // purge of the tombstones, not another tombstoning
+            // (Python `on_delete_article` routes the Deleted
+            // view to `_purge_deleted_articles`). The
+            // confirmation text says so plainly, honours the
+            // same confirm setting / Shift+Del skip, and a row
+            // whose purge fails stays in the view, reported —
+            // never pretending it succeeded.
+            let in_deleted_view = state_is_deleted_view(&state_del.borrow());
+            if in_deleted_view {
+                if confirm && cfg.get_bool("confirm_article_delete", true) {
+                    let prompt = if articles.len() == 1 {
+                        "Permanently delete this article? It cannot be restored.".to_string()
+                    } else {
+                        format!(
+                            "Permanently delete {} articles? They cannot be restored.",
+                            articles.len()
+                        )
+                    };
+                    let md =
+                        MessageDialog::builder(&frame_del, &prompt, "Confirm Permanent Delete")
+                            .with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconWarning)
+                            .build();
+                    let answer = md.show_modal();
+                    md.destroy();
+                    restore_focus(&state_del.borrow(), &tree, &list);
+                    if answer != ID_YES {
+                        return;
+                    }
+                }
+                let mut st = state_del.borrow_mut();
+                let mut done = 0usize;
+                let mut failed = 0usize;
+                let mut first_error: Option<String> = None;
+                if let Some(db) = st.db.as_ref() {
+                    for a in &articles {
+                        match db.purge_deleted_article(&a.feed_id, &a.id) {
+                            Ok(true) => done += 1,
+                            Ok(false) => failed += 1,
+                            Err(e) => {
+                                failed += 1;
+                                if first_error.is_none() {
+                                    first_error = Some(e.to_string());
+                                }
+                            }
+                        }
+                    }
+                } else {
+                    failed = articles.len();
+                }
+                st.selected_article = None;
+                refill_articles(&mut st, &list);
+                let note = if failed > 0 {
+                    match &first_error {
+                        Some(e) => format!(
+                            "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}"
+                        ),
+                        None => format!(
+                            "Permanently deleted {done} article(s); {failed} could not be deleted and remain here"
+                        ),
+                    }
+                } else {
+                    format!("Permanently deleted {done} article(s)")
+                };
+                frame_del.set_status_text(&note, 0);
+                announce("general", &note);
+                return;
+            }
             if confirm && cfg.get_bool("confirm_article_delete", true) {
                 let prompt = if articles.len() == 1 {
                     format!("Delete '{}'?", articles[0].title)
@@ -6209,10 +6344,76 @@ fn main() {
             Rc::new(move || delete(true))
         };
 
+        // Restore Deleted Articles (Forgejo #6; Python's
+        // `on_restore_articles` from the Deleted view's context
+        // menu): every selected tombstone goes back to its feed
+        // with its snapshot state. A row whose restore fails
+        // stays in the Deleted view and is reported — the
+        // refill only drops rows the store actually restored.
+        let state_res = state.clone();
+        let frame_res = frame;
+        let act_restore_deleted: Rc<dyn Fn()> = Rc::new(move || {
+            let articles: Vec<Article> = {
+                let st = state_res.borrow();
+                if !state_is_deleted_view(&st) {
+                    return;
+                }
+                selected_article_indices(&list, &st)
+                    .iter()
+                    .map(|&i| st.articles[i].clone())
+                    .collect()
+            };
+            if articles.is_empty() {
+                frame_res.set_status_text("Select an article first", 0);
+                return;
+            }
+            let mut st = state_res.borrow_mut();
+            let mut done = 0usize;
+            let mut failed = 0usize;
+            let mut first_error: Option<String> = None;
+            if let Some(db) = st.db.as_ref() {
+                for a in &articles {
+                    match db.restore_deleted_article(&a.feed_id, &a.id) {
+                        Ok(true) => done += 1,
+                        Ok(false) => failed += 1,
+                        Err(e) => {
+                            failed += 1;
+                            if first_error.is_none() {
+                                first_error = Some(e.to_string());
+                            }
+                        }
+                    }
+                }
+            } else {
+                failed = articles.len();
+            }
+            if done > 0 {
+                st.selected_article = None;
+            }
+            refill_articles(&mut st, &list);
+            let note = if failed > 0 {
+                match &first_error {
+                    Some(e) => format!(
+                        "Restored {done} article(s); {failed} could not be restored and remain here: {e}"
+                    ),
+                    None => format!(
+                        "Restored {done} article(s); {failed} could not be restored and remain here"
+                    ),
+                }
+            } else {
+                format!("Restored {done} article(s)")
+            };
+            frame_res.set_status_text(&note, 0);
+            announce("general", &note);
+        });
+
         let state_fav = state.clone();
         let frame_fav = frame;
         let act_fav: Rc<dyn Fn()> = Rc::new(move || {
             let mut st = state_fav.borrow_mut();
+            if state_guard_deleted_view(&st, &frame_fav) {
+                return;
+            }
             let indices = selected_article_indices(&list, &st);
             if indices.is_empty() {
                 frame_fav.set_status_text("Select an article first", 0);
@@ -6332,7 +6533,19 @@ fn main() {
             let (deleted, feed_titles_owned) = {
                 let st = state_deleted.borrow();
                 let Some(db) = st.db.as_ref() else { return };
-                let rows = db.deleted_articles().unwrap_or_default();
+                // A database read error must never read as an
+                // empty Deleted list: surface it and stop, so
+                // "No deleted articles" is only ever spoken
+                // when the table really is empty.
+                let rows = match db.deleted_articles() {
+                    Ok(rows) => rows,
+                    Err(e) => {
+                        let note = format!("Could not load deleted articles: {e}");
+                        frame_deleted.set_status_text(&note, 0);
+                        announce("general", &note);
+                        return;
+                    }
+                };
                 let titles: std::collections::HashMap<String, String> = st
                     .feeds
                     .iter()
@@ -6411,36 +6624,32 @@ fn main() {
                 })
             };
             fill();
-            // Search: every term must appear in the row's title,
-            // feed, author or URL (Python's view search shape).
-            // One closure, reused after restore/purge passes.
+            // Search: the ordinary view-search pipeline
+            // (`article_matches_terms`) — every term in title,
+            // body, description, author, article/media URL or
+            // feed title, titles only in title-only mode — so
+            // the dialog matches the Deleted tree view's search
+            // instead of a title/feed/author/URL subset. One
+            // closure, reused after restore/purge passes.
             let refilter: Rc<dyn Fn()> = {
                 let all_s = all_rows.clone();
                 let shown_s = shown.clone();
                 let titles_s = feed_titles_owned.clone();
                 let fill_s = fill.clone();
                 Rc::new(move || {
-                    let query = search_box.get_value().to_lowercase();
-                    let terms: Vec<&str> = query.split_whitespace().collect();
+                    let query = search_box.get_value();
+                    let terms = blindrss_core::db::search_terms(&query);
+                    let title_only = blindrss_core::config::Config::load(&config_path())
+                        .map(|c| c.get_str("search_mode", "title_content") == "title_only")
+                        .unwrap_or(false);
+                    let titles: std::collections::HashMap<&str, &str> = titles_s
+                        .iter()
+                        .map(|(k, v)| (k.as_str(), v.as_str()))
+                        .collect();
                     let filtered: Vec<Article> = all_s
                         .borrow()
                         .iter()
-                        .filter(|a| {
-                            if terms.is_empty() {
-                                return true;
-                            }
-                            let hay = format!(
-                                "{} {} {} {}",
-                                a.title.to_lowercase(),
-                                titles_s
-                                    .get(&a.feed_id)
-                                    .map(|s| s.to_lowercase())
-                                    .unwrap_or_default(),
-                                a.author.clone().unwrap_or_default().to_lowercase(),
-                                a.url.to_lowercase()
-                            );
-                            terms.iter().all(|t| hay.contains(t))
-                        })
+                        .filter(|a| article_matches_terms(a, &terms, title_only, &titles))
                         .cloned()
                         .collect();
                     *shown_s.borrow_mut() = filtered;
@@ -7040,6 +7249,9 @@ fn main() {
         let list_tr = list;
         let act_toggle_read: Rc<dyn Fn()> = Rc::new(move || {
             let mut st = state_tr.borrow_mut();
+            if state_guard_deleted_view(&st, &frame_tr) {
+                return;
+            }
             let indices = selected_article_indices(&list_tr, &st);
             if indices.is_empty() {
                 frame_tr.set_status_text("No article selected", 0);
@@ -10084,6 +10296,9 @@ fn main() {
             let list_ms = list;
             Rc::new(move || {
                 let mut st = state_ms.borrow_mut();
+                if state_guard_deleted_view(&st, &frame_ms) {
+                    return;
+                }
                 let indices = selected_article_indices(&list_ms, &st);
                 if indices.is_empty() {
                     frame_ms.set_status_text("No article selected", 0);
@@ -10704,6 +10919,7 @@ fn main() {
             (M_MARKALL, act_markall.clone()),
             (M_MARKALL_CTX, act_markall_ctx.clone()),
             (M_DELETE_ARTICLE, act_delete.clone()),
+            (M_RESTORE_ARTICLE, act_restore_deleted.clone()),
             (M_DELETED, act_deleted.clone()),
             (M_PLAY, act_play.clone()),
             (M_DOWNLOAD, act_download.clone()),
@@ -10833,6 +11049,11 @@ fn main() {
             let selected = state_ctx_tree.borrow().selected_feed.clone();
             let kind = match selected.as_deref() {
                 Some(s) if s.starts_with("cat:") => "category",
+                // The Deleted built-in view is never a feed:
+                // its own kind, checked before the feed arm, so
+                // no feed/category action can ever dispatch
+                // against `deleted:all` from this menu.
+                Some(s) if blindrss_core::db::is_deleted_view_id(s) => "deleted",
                 Some("favorites:all") => "all",
                 Some("smart:") => "smart_root",
                 Some(s) if s.starts_with("smart:") => "smart",
@@ -10883,6 +11104,12 @@ fn main() {
                         .append_item(M_FEED_PROPS, "Feed Properties...", "")
                         .append_item(M_SET_CAT, "Set Feed Category...", "")
                         .append_item(M_ARCHIVE, "Rescan Archive", "");
+                }
+                "deleted" => {
+                    // Python's tree menu has no items for the
+                    // Deleted node (its data type is "all", which
+                    // matches no branch): restore/purge live on
+                    // the article list, where the rows are.
                 }
                 "smart_root" => {
                     builder = builder.append_item(M_NEW_SF, "New Smart Folder...", "");
@@ -10954,8 +11181,9 @@ fn main() {
             // image / chapter items. Rust-only actions Python
             // keeps in its (removed) Article menu stay after a
             // separator at the end.
-            let (count, article, chapter_hrefs, has_history) = {
+            let (count, article, chapter_hrefs, has_history, in_deleted_view) = {
                 let st = state_ctx_list.borrow();
+                let in_deleted_view = state_is_deleted_view(&st);
                 let indices = selected_article_indices(&list, &st);
                 let article = st
                     .selected_article
@@ -10979,7 +11207,7 @@ fn main() {
                         }
                     }
                 }
-                (indices.len(), article, hrefs, has_history)
+                (indices.len(), article, hrefs, has_history, in_deleted_view)
             };
             *chapter_urls_ctx.borrow_mut() = chapter_hrefs.iter().map(|(_, u)| u.clone()).collect();
             let multi = count > 1;
@@ -10999,20 +11227,39 @@ fn main() {
                 .append_item(M_ACTIVATE, "Open Article", "")
                 .append_item(M_OPEN_BROWSER, "Open in Default Browser", "")
                 .append_separator();
+            // Deleted view (Forgejo #6): Delete is permanent
+            // purge and Restore joins the menu (Python's
+            // on_list_context_menu shapes) — same ids, so Del
+            // and the menu run the one purge/restore path.
+            let delete_label = if in_deleted_view {
+                if multi {
+                    format!("Delete {count} Articles Permanently\tDel")
+                } else {
+                    "Delete Article Permanently\tDel".to_string()
+                }
+            } else if multi {
+                format!("Delete {count} Articles\tDel")
+            } else {
+                "Delete Article\tDel".to_string()
+            };
             if multi {
                 builder = builder
                     .append_item(M_MARK_READ_SEL, &format!("Mark {count} as &Read"), "")
                     .append_item(M_MARK_UNREAD_SEL, &format!("Mark {count} as &Unread"), "")
-                    .append_item(
-                        M_DELETE_ARTICLE,
-                        &format!("Delete {count} Articles\tDel"),
-                        "",
-                    );
+                    .append_item(M_DELETE_ARTICLE, &delete_label, "");
             } else {
                 builder = builder
                     .append_item(M_MARK_READ_SEL, "Mark as &Read", "")
                     .append_item(M_MARK_UNREAD_SEL, "Mark as &Unread", "")
-                    .append_item(M_DELETE_ARTICLE, "Delete Article\tDel", "");
+                    .append_item(M_DELETE_ARTICLE, &delete_label, "");
+            }
+            if in_deleted_view && article.is_some() {
+                let restore_label = if multi {
+                    format!("Restore {count} Articles")
+                } else {
+                    "Restore Article".to_string()
+                };
+                builder = builder.append_item(M_RESTORE_ARTICLE, &restore_label, "");
             }
             builder = builder.append_separator().append_item(
                 M_COPY_URL,
@@ -13674,6 +13921,13 @@ mod ui_parity_tests {
             window.contains("append_item_with_data(&root, \"All Articles\", String::new()"),
             "no top-level All Articles node"
         );
+        // Forgejo #6: the Deleted Articles node rides in the
+        // same flat top level, carrying the shared view id.
+        assert!(
+            main.contains("\"Deleted Articles\"")
+                && main.contains("blindrss_core::db::DELETED_VIEW_ID.to_string()"),
+            "no Deleted Articles tree node"
+        );
     }
 
     #[test]
@@ -14417,13 +14671,13 @@ mod ui_parity_tests {
         let (selected, filter) = restored_view_state("read:feed-42");
         assert_eq!(selected.as_deref(), Some("feed-42"));
         assert_eq!(filter, 2);
-        // Deleted has no Rust tree node (it is a dialog): All
-        // view, and the stored value is not rewritten by
-        // restoring. Favorites DOES have a node (Audit 8 G06)
-        // and restores onto it.
+        // Deleted has a real tree node (Forgejo #6): a stored
+        // `deleted:all` — including a Python-migrated one —
+        // restores onto it instead of collapsing to All.
         let (selected, filter) = restored_view_state("deleted:all");
-        assert_eq!(selected, None);
+        assert_eq!(selected.as_deref(), Some("deleted:all"));
         assert_eq!(filter, 0);
+        assert_eq!(remembered_view_value(Some("deleted:all"), 0), "deleted:all");
         let (selected, _) = restored_view_state("favorites:all");
         assert_eq!(selected.as_deref(), Some("favorites:all"));
         // Saving a Rust selection writes the Python format.
@@ -14620,11 +14874,35 @@ mod ui_parity_tests {
         assert_eq!(view_query(&st).scope, ViewScope::Smart("7".to_string()));
         st.selected_feed = Some("favorites:all".to_string());
         assert_eq!(view_query(&st).scope, ViewScope::Favorites);
+        // Forgejo #6: the Deleted tree node maps to the real
+        // Deleted scope — never to a feed literally named
+        // "deleted:all".
+        st.selected_feed = Some("deleted:all".to_string());
+        assert_eq!(view_query(&st).scope, ViewScope::Deleted);
+        assert_eq!(single_feed_view_id(&st), None);
         st.selected_feed = Some("feed-42".to_string());
         assert_eq!(
             view_query(&st).scope,
             ViewScope::Feed("feed-42".to_string())
         );
+    }
+
+    #[test]
+    fn deleted_view_never_takes_feed_scoped_effects() {
+        // Forgejo #6 guards (pure halves): a refresh landing in
+        // another feed never refills the Deleted view, the
+        // deleted id is recognised as the built-in view, and
+        // Mark All Read scopes never classify it as a feed.
+        assert!(blindrss_core::db::is_deleted_view_id("deleted:all"));
+        assert!(blindrss_core::db::is_deleted_view_id("deleted:feed-1"));
+        assert!(!blindrss_core::db::is_deleted_view_id("feed-1"));
+        assert!(!blindrss_core::db::is_deleted_view_id(""));
+        assert!(!feed_affects_view(
+            Some("deleted:all"),
+            "feed-1",
+            Some("News")
+        ));
+        assert!(feed_affects_view(None, "feed-1", Some("News")));
     }
 
     #[test]
