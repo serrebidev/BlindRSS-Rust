@@ -6,6 +6,12 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.140
+
+- Full-text recovery no longer shares more than it must. When a page is gated or unreachable, the backup services (Jina reader, Smry, the Wayback Machine) now only ever see the plain public article address — never a password embedded in a link, a signed or session parameter, tracking codes, your cookies for the site, or an address on your own network. Articles whose address carries a private or signed query simply keep the feed text instead. A new check box on the Feeds page of Settings turns these third-party recovery services off entirely if you would rather they were never asked.
+- A whole full-text load is now time-bounded: the direct fetch, extra pages and every backup share one budget, so a chain of slow or hanging sources can no longer stretch one article without limit, and pages already read are kept.
+- Human-check pages are recognized at any size. A challenge page padded with scripts used to be able to pass as an article, and both AWS check forms are now known — while a real story that merely carries the site's security script still reads normally. Short complete stories published only in a page's structured data are accepted too.
+
 ## 0.1.139
 
 - A self-hosted Miniflux server whose private certificate authority is installed in your operating system trust store now works. BlindRSS was checking Miniflux certificates against its own built-in roots only, so a locally trusted private CA was rejected. Certificate and hostname checking stay fully on, and a failed connection now says what actually failed — certificate, hostname, API key, or the network — and what to check, without ever showing your API key. This is tested against a real private CA on Windows, macOS and Linux: a trusted CA connects, an untrusted CA and a certificate issued for a different name are both refused.
