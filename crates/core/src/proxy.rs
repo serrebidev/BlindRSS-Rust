@@ -1034,10 +1034,9 @@ mod tests {
         assert!(token_matches("", ""));
         // Wrong value, wrong length both ways, prefix/suffix
         // edits: every mismatch is false, never a panic.
-        let flipped = if minted.starts_with('0') {
-            format!("1{}", &minted[1..])
-        } else {
-            format!("0{}", &minted[1..])
+        let flipped = match minted.strip_prefix('0') {
+            Some(rest) => format!("1{rest}"),
+            None => format!("0{}", &minted[1..]),
         };
         assert!(!token_matches(&flipped, minted));
         assert!(!token_matches(&minted[..63], minted));
