@@ -74,7 +74,18 @@ pub fn file_url(path: &std::path::Path) -> String {
 
 /// A proxy URL for the HLS rendition of `target`.
 pub fn hls_url(target: &str) -> String {
-    format!("{}/hls?url={}", ensure_started(), url_encode(target))
+    hls_url_for(target, crate::castmedia::RelayMode::Copy)
+}
+
+/// A proxy URL for the HLS rendition of `target` in `mode`:
+/// a transcoded rendition carries `transcode=1` so the serving
+/// route finds (or produces) the right segment directory.
+pub fn hls_url_for(target: &str, mode: crate::castmedia::RelayMode) -> String {
+    let mut url = format!("{}/hls?url={}", ensure_started(), url_encode(target));
+    if mode == crate::castmedia::RelayMode::Transcode {
+        url.push_str("&transcode=1");
+    }
+    url
 }
 
 /// A proxy URL for the LIVE HLS relay of `target` (Audit 8
@@ -83,11 +94,20 @@ pub fn hls_url(target: &str) -> String {
 /// trail, old segments deleted) instead of a completed VOD
 /// transcode.
 pub fn hls_relay_url(target: &str) -> String {
-    format!(
+    hls_relay_url_for(target, crate::castmedia::RelayMode::Copy)
+}
+
+/// The live-relay URL for `target` in `mode`.
+pub fn hls_relay_url_for(target: &str, mode: crate::castmedia::RelayMode) -> String {
+    let mut url = format!(
         "{}/hls?url={}&mode=live",
         ensure_started(),
         url_encode(target)
-    )
+    );
+    if mode == crate::castmedia::RelayMode::Transcode {
+        url.push_str("&transcode=1");
+    }
+    url
 }
 
 // ---------------------------------------------------------------------------
@@ -110,94 +130,190 @@ fn relays() -> &'static std::sync::Mutex<std::collections::HashMap<String, Relay
     RELAYS.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
 }
 
-fn relay_running(url: &str) -> bool {
+/// Registry key for one (source, rendition) relay: its segment
+/// directory path, unique per source hash and mode.
+fn relay_key(source: &str, mode: crate::castmedia::RelayMode) -> String {
+    hls_dir_for(source, mode).to_string_lossy().into_owned()
+}
+
+fn relay_running_key(key: &str) -> bool {
     let mut map = relays().lock().unwrap_or_else(|p| p.into_inner());
-    match map.get_mut(url) {
+    match map.get_mut(key) {
         Some(entry) => matches!(entry.child.try_wait(), Ok(None)),
         None => false,
     }
 }
 
-/// Whether a relay is currently producing HLS for `url`.
-pub fn hls_relay_active(url: &str) -> bool {
-    relay_running(url)
+fn relay_running_for(source: &str, mode: crate::castmedia::RelayMode) -> bool {
+    relay_running_key(&relay_key(source, mode))
 }
 
-/// Stop the relay for `url` (if any): kill its ffmpeg and drop
-/// its segment directory. A no-op when nothing is running.
-pub fn stop_hls_relay(url: &str) {
+/// The rendition of `source` that currently has a running relay.
+fn running_relay_mode(source: &str) -> Option<crate::castmedia::RelayMode> {
+    use crate::castmedia::RelayMode;
+    if relay_running_for(source, RelayMode::Copy) {
+        Some(RelayMode::Copy)
+    } else if relay_running_for(source, RelayMode::Transcode) {
+        Some(RelayMode::Transcode)
+    } else {
+        None
+    }
+}
+
+/// Whether a relay is currently producing HLS for `url` (either
+/// rendition).
+pub fn hls_relay_active(url: &str) -> bool {
+    running_relay_mode(url).is_some()
+}
+
+/// Stop one rendition's relay for `source`: kill its ffmpeg and
+/// drop its segment directory. A no-op when nothing is running.
+fn stop_hls_relay_mode(source: &str, mode: crate::castmedia::RelayMode) {
     let entry = relays()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
-        .remove(url);
+        .remove(&relay_key(source, mode));
     if let Some(mut entry) = entry {
         let _ = entry.child.kill();
         let _ = entry.child.wait();
     }
-    let _ = std::fs::remove_dir_all(hls_dir(url));
+    let _ = std::fs::remove_dir_all(hls_dir_for(source, mode));
 }
 
-/// Start (or reuse) the HLS relay for `source`, waiting until
-/// its playlist and first segment exist, and return the playlist
-/// URL to hand a receiver. A live relay restarts fresh — a
-/// re-load must not inherit a stale window. Errors name the
-/// failure plainly; a failed relay is deregistered, never left
-/// as a zombie entry.
-pub fn start_hls_relay(source: &str, live: bool) -> Result<String, String> {
-    if live {
-        stop_hls_relay(source);
-    } else {
-        if relay_running(source) {
-            return Ok(hls_url(source));
+/// Stop every relay rendition for `url` (if any): kill its
+/// ffmpeg processes and drop their segment directories. A
+/// no-op when nothing is running.
+pub fn stop_hls_relay(url: &str) {
+    stop_hls_relay_mode(url, crate::castmedia::RelayMode::Copy);
+    stop_hls_relay_mode(url, crate::castmedia::RelayMode::Transcode);
+}
+
+/// Drain a relay child's stderr into `diag`, keeping only the
+/// last 8 KiB so a flooding encoder cannot grow memory.
+fn drain_relay_stderr(
+    reader: impl std::io::Read + Send + 'static,
+    diag: std::sync::Arc<std::sync::Mutex<String>>,
+) {
+    std::thread::spawn(move || {
+        use std::io::Read as _;
+        let mut reader = reader;
+        let mut buf = [0u8; 4096];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) | Err(_) => break,
+                Ok(n) => {
+                    let chunk = String::from_utf8_lossy(&buf[..n]).into_owned();
+                    let mut guard = diag.lock().unwrap_or_else(|p| p.into_inner());
+                    guard.push_str(&chunk);
+                    if guard.len() > 8192 {
+                        let mut cut = guard.len() - 8192;
+                        while cut < guard.len() && !guard.is_char_boundary(cut) {
+                            cut += 1;
+                        }
+                        guard.replace_range(..cut, "");
+                    }
+                }
+            }
         }
-        // A completed transcode from the player path serves a
+    });
+}
+
+/// Start (or reuse) the HLS relay for `source` in the requested
+/// rendition, waiting until its playlist and first segment
+/// exist, and return the playlist URL to hand a receiver. A
+/// copy request still transcodes when the codec probe proves a
+/// stream incompatible (the returned URL then names the
+/// transcoded rendition); a transcode request always
+/// re-encodes. A live relay restarts fresh — a re-load must
+/// not inherit a stale window. Errors never carry the source
+/// URL (feed URLs bear credentials): a failed relay reports its
+/// rendition and a sanitized tail of ffmpeg's stderr, is
+/// deregistered, and its directory is removed.
+pub fn start_hls_relay(
+    source: &str,
+    live: bool,
+    requested: crate::castmedia::RelayMode,
+) -> Result<String, String> {
+    Ok(start_hls_relay_effective(source, live, requested)?.1)
+}
+
+/// `start_hls_relay` plus the rendition actually produced.
+fn start_hls_relay_effective(
+    source: &str,
+    live: bool,
+    requested: crate::castmedia::RelayMode,
+) -> Result<(crate::castmedia::RelayMode, String), String> {
+    use crate::castmedia::RelayMode;
+    if source.starts_with('-') {
+        return Err("HLS relay source rejected".into());
+    }
+    // Probe once (cached in castmedia); a copy request upgrades
+    // to a transcode only for proven-incompatible streams.
+    let codecs = if requested == RelayMode::Copy {
+        crate::castmedia::probe_source_codecs(source)
+    } else {
+        crate::castmedia::StreamCodecs::default()
+    };
+    let mode = crate::castmedia::effective_relay_mode(requested, &codecs);
+    let url_for = |m: RelayMode| {
+        if live {
+            hls_relay_url_for(source, m)
+        } else {
+            hls_url_for(source, m)
+        }
+    };
+    // One relay per source: starting this rendition replaces the
+    // other (kill + directory cleanup), so a receiver-driven
+    // retry never leaves two encoders running.
+    stop_hls_relay_mode(source, mode.other());
+    if live {
+        stop_hls_relay_mode(source, mode);
+    } else {
+        if relay_running_for(source, mode) {
+            return Ok((mode, url_for(mode)));
+        }
+        // A completed rendition from the player path serves a
         // cast just as well; don't produce it twice.
-        let playlist = hls_dir(source).join("index.m3u8");
+        let playlist = hls_dir_for(source, mode).join("index.m3u8");
         if playlist.exists()
             && std::fs::read_to_string(&playlist)
                 .map(|t| t.contains("#EXT-X-ENDLIST"))
                 .unwrap_or(false)
         {
-            return Ok(hls_url(source));
+            return Ok((mode, url_for(mode)));
         }
     }
     let ffmpeg = crate::silence::find_ffmpeg().ok_or("ffmpeg not found")?;
-    let dir = hls_dir(source);
+    let dir = hls_dir_for(source, mode);
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).map_err(|e| format!("relay dir: {e}"))?;
     let playlist = dir.join("index.m3u8");
-    let mut args: Vec<String> = vec![
-        "-y".into(),
-        "-i".into(),
-        source.into(),
-        "-c".into(),
-        "copy".into(),
-        "-f".into(),
-        "hls".into(),
-        "-hls_time".into(),
-        if live { "2".into() } else { "6".into() },
-    ];
-    if live {
-        args.push("-hls_list_size".into());
-        args.push("8".into());
-        args.push("-hls_flags".into());
-        args.push("delete_segments".into());
-    }
-    args.push("-hls_segment_filename".into());
-    args.push(dir.join("seg%05d.ts").to_string_lossy().into_owned());
-    args.push(playlist.to_string_lossy().into_owned());
-    let child = std::process::Command::new(&ffmpeg)
+    let hls_time: u32 = if live { 2 } else { 6 };
+    let codec_args =
+        crate::castmedia::hls_codec_args(&codecs, hls_time, requested == RelayMode::Transcode);
+    let args = crate::castmedia::build_hls_argv(
+        source,
+        &codec_args,
+        live,
+        &dir.join("seg%05d.ts").to_string_lossy(),
+        &playlist.to_string_lossy(),
+    );
+    let diag = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
+    let mut child = std::process::Command::new(&ffmpeg)
         .args(&args)
         .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
         .spawn()
         .map_err(|e| format!("relay spawn: {e}"))?;
+    if let Some(stderr) = child.stderr.take() {
+        drain_relay_stderr(stderr, diag.clone());
+    }
     relays()
         .lock()
         .unwrap_or_else(|p| p.into_inner())
-        .insert(source.to_string(), RelayEntry { child });
+        .insert(relay_key(source, mode), RelayEntry { child });
     // Wait for the playlist and a first segment (the receiver
-    // loads the URL as soon as we return it).
+    // loads the URL as soon as we return it). Bounded: 15 s.
     let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
     loop {
         let has_segment = std::fs::read_dir(&dir)
@@ -209,19 +325,24 @@ pub fn start_hls_relay(source: &str, live: bool) -> Result<String, String> {
             })
             .unwrap_or(false);
         if playlist.exists() && has_segment {
-            return Ok(if live {
-                hls_relay_url(source)
+            return Ok((mode, url_for(mode)));
+        }
+        if !relay_running_for(source, mode) {
+            let tail = diag.lock().unwrap_or_else(|p| p.into_inner()).clone();
+            stop_hls_relay_mode(source, mode);
+            let detail = crate::castmedia::sanitize_ffmpeg_diagnostic(&tail, source);
+            return Err(if detail.is_empty() {
+                format!("HLS relay failed to start ({})", mode.suffix())
             } else {
-                hls_url(source)
+                format!("HLS relay failed to start ({}): {}", mode.suffix(), detail)
             });
         }
-        if !relay_running(source) {
-            stop_hls_relay(source);
-            return Err("HLS relay failed to start".into());
-        }
         if std::time::Instant::now() >= deadline {
-            stop_hls_relay(source);
-            return Err("HLS relay did not produce a playlist in time".into());
+            stop_hls_relay_mode(source, mode);
+            return Err(format!(
+                "HLS relay did not produce a playlist in time ({})",
+                mode.suffix()
+            ));
         }
         std::thread::sleep(std::time::Duration::from_millis(100));
     }
@@ -402,7 +523,8 @@ fn handle(mut stream: std::net::TcpStream) {
                 return respond(&mut stream, "400 Bad Request", &[], b"missing url");
             };
             let live = query_param(query, "mode").as_deref() == Some("live");
-            serve_hls(&mut stream, &u, live);
+            let transcode = query_param(query, "transcode").as_deref() == Some("1");
+            serve_hls(&mut stream, &u, live, transcode);
         }
         "/eq" => {
             let (Some(u), Some(af)) = (query_param(query, "url"), query_param(query, "af")) else {
@@ -588,59 +710,128 @@ fn mime_for(path: &std::path::Path) -> &'static str {
     }
 }
 
-/// Directory holding transcoded HLS renditions, one subdir
-/// per source hash.
-fn hls_dir(url: &str) -> std::path::PathBuf {
+/// Directory holding HLS renditions, one subdir per source
+/// hash and rendition mode: a copy rendition keeps the legacy
+/// URL-only hash, a transcoded rendition hashes the URL with
+/// its mode suffix so the two never collide.
+pub fn hls_dir_for(url: &str, mode: crate::castmedia::RelayMode) -> std::path::PathBuf {
+    use crate::castmedia::RelayMode;
     let mut hash: u64 = 0xcbf29ce484222325;
-    for b in url.bytes() {
-        hash ^= b as u64;
-        hash = hash.wrapping_mul(0x100000001b3);
+    let mut mix = |bytes: &[u8]| {
+        for b in bytes {
+            hash ^= *b as u64;
+            hash = hash.wrapping_mul(0x100000001b3);
+        }
+    };
+    mix(url.as_bytes());
+    if mode == RelayMode::Transcode {
+        mix(b"\x01transcode");
     }
     std::env::temp_dir()
         .join("blindrss-hls")
         .join(format!("{hash:x}"))
 }
 
-fn serve_hls(stream: &mut std::net::TcpStream, url: &str, live: bool) {
-    let dir = hls_dir(url);
-    let playlist = dir.join("index.m3u8");
+fn serve_hls(stream: &mut std::net::TcpStream, url: &str, live: bool, transcode: bool) {
+    use crate::castmedia::RelayMode;
+    let requested = if transcode {
+        RelayMode::Transcode
+    } else {
+        RelayMode::Copy
+    };
+    // Resolve which rendition's directory serves this request
+    // without probing on the poll fast path: a running relay or
+    // a completed playlist wins first; only a cold request pays
+    // for the codec probe (through the relay starter, cached).
+    let mut dir = hls_dir_for(url, requested);
+    let mut playlist = dir.join("index.m3u8");
     if live {
         // The live relay produces the playlist in the
         // background; start it on demand if a receiver asks
         // before the cast layer did.
-        if !relay_running(url) && start_hls_relay(url, true).is_err() {
-            return respond(stream, "502 Bad Gateway", &[], b"relay failed");
+        if let Some(running) = running_relay_mode(url) {
+            dir = hls_dir_for(url, running);
+            playlist = dir.join("index.m3u8");
+        } else {
+            match start_hls_relay_effective(url, true, requested) {
+                Ok((mode, _)) => {
+                    dir = hls_dir_for(url, mode);
+                    playlist = dir.join("index.m3u8");
+                }
+                Err(_) => return respond(stream, "502 Bad Gateway", &[], b"relay failed"),
+            }
         }
-    } else if !relay_running(url) && !playlist.exists() {
-        // (A running cast relay owns the directory when there
-        // is one; serve its current playlist below instead of
-        // starting a second transcode into it.)
-        let Some(ffmpeg) = crate::silence::find_ffmpeg() else {
-            return respond(stream, "503 Unavailable", &[], b"ffmpeg not found");
-        };
-        let _ = std::fs::create_dir_all(&dir);
-        // Transcode (copy when possible) to HLS segments.
-        let status = std::process::Command::new(&ffmpeg)
-            .args([
-                "-y",
-                "-i",
-                url,
-                "-c",
-                "copy",
-                "-f",
-                "hls",
-                "-hls_time",
-                "6",
-                "-hls_segment_filename",
-                &dir.join("seg%05d.ts").to_string_lossy(),
-                &playlist.to_string_lossy(),
-            ])
-            .stdout(std::process::Stdio::null())
-            .stderr(std::process::Stdio::null())
-            .status();
-        match status {
-            Ok(s) if s.success() => {}
-            _ => return respond(stream, "502 Bad Gateway", &[], b"ffmpeg failed"),
+    } else if let Some(running) = running_relay_mode(url) {
+        // A running cast relay owns its rendition's directory;
+        // serve its current playlist below instead of starting
+        // a second encode into it.
+        dir = hls_dir_for(url, running);
+        playlist = dir.join("index.m3u8");
+    } else if !playlist.exists() {
+        // The other rendition may already hold a completed
+        // playlist (the probe upgraded it earlier); reuse it
+        // rather than producing the source twice.
+        let other = hls_dir_for(url, requested.other());
+        let other_playlist = other.join("index.m3u8");
+        let other_complete = other_playlist.exists()
+            && std::fs::read_to_string(&other_playlist)
+                .map(|t| t.contains("#EXT-X-ENDLIST"))
+                .unwrap_or(false);
+        if other_complete {
+            dir = other;
+            playlist = other_playlist;
+        } else {
+            // Cold VOD request (the player path): produce the
+            // rendition synchronously, exactly as the relay
+            // starter does — probe once, copy compatible
+            // streams, transcode incompatible ones.
+            let codecs = if requested == RelayMode::Copy {
+                crate::castmedia::probe_source_codecs(url)
+            } else {
+                crate::castmedia::StreamCodecs::default()
+            };
+            let mode = crate::castmedia::effective_relay_mode(requested, &codecs);
+            dir = hls_dir_for(url, mode);
+            playlist = dir.join("index.m3u8");
+            if !playlist.exists() {
+                let Some(ffmpeg) = crate::silence::find_ffmpeg() else {
+                    return respond(stream, "503 Unavailable", &[], b"ffmpeg not found");
+                };
+                if url.starts_with('-') {
+                    return respond(stream, "400 Bad Request", &[], b"bad source");
+                }
+                let _ = std::fs::create_dir_all(&dir);
+                let codec_args =
+                    crate::castmedia::hls_codec_args(&codecs, 6, requested == RelayMode::Transcode);
+                let args = crate::castmedia::build_hls_argv(
+                    url,
+                    &codec_args,
+                    false,
+                    &dir.join("seg%05d.ts").to_string_lossy(),
+                    &playlist.to_string_lossy(),
+                );
+                let output = std::process::Command::new(&ffmpeg)
+                    .args(&args)
+                    .stdout(std::process::Stdio::null())
+                    .stderr(std::process::Stdio::piped())
+                    .output();
+                match output {
+                    Ok(out) if out.status.success() => {}
+                    Ok(out) => {
+                        let detail = crate::castmedia::sanitize_ffmpeg_diagnostic(
+                            &String::from_utf8_lossy(&out.stderr),
+                            url,
+                        );
+                        let body = if detail.is_empty() {
+                            b"ffmpeg failed".to_vec()
+                        } else {
+                            format!("ffmpeg failed ({}): {}", mode.suffix(), detail).into_bytes()
+                        };
+                        return respond(stream, "502 Bad Gateway", &[], &body);
+                    }
+                    Err(_) => return respond(stream, "502 Bad Gateway", &[], b"ffmpeg failed"),
+                }
+            }
         }
     }
     match std::fs::read(&playlist) {
@@ -653,7 +844,7 @@ fn serve_hls(stream: &mut std::net::TcpStream, url: &str, live: bool) {
                 if line.starts_with("seg") {
                     out.push_str(&format!(
                         "{base}/hlsseg/{}/{line}\n",
-                        hls_dir(url).file_name().unwrap().to_string_lossy()
+                        dir.file_name().unwrap().to_string_lossy()
                     ));
                 } else {
                     out.push_str(line);

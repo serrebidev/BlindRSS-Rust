@@ -13,8 +13,8 @@ use blindrss_core::cast::{
     CastClock, CastDevice, CastQueue, CastQueueItem, CastStatus, QueueAdvance,
 };
 use blindrss_core::castmedia::{
-    ChromecastLoadChain, LiveWatchdog, WatchdogAction, prepare_roku_target, prepare_upnp_target,
-    probe_media,
+    ChromecastLoadChain, LiveWatchdog, RelayMode, WatchdogAction, prepare_roku_target,
+    prepare_upnp_target, probe_media,
 };
 use blindrss_core::castsession::CastSession;
 use blindrss_core::castupnp::{self, KodiAuth};
@@ -258,8 +258,8 @@ fn proxy_target(url: &str) -> Option<String> {
 
 /// Start the HLS relay for a cast load (Caster's `_start_relay`
 /// through the proxy's relay surface).
-fn start_relay(source: &str, live: bool) -> Result<String, String> {
-    blindrss_core::proxy::start_hls_relay(source, live)
+fn start_relay(source: &str, live: bool, mode: RelayMode) -> Result<String, String> {
+    blindrss_core::proxy::start_hls_relay(source, live, mode)
 }
 
 impl Worker {
