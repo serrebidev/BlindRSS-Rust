@@ -6,6 +6,12 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.142
+
+- The local media proxy that feeds the player and cast devices is now private to this app. It listens on your network so televisions and speakers can reach it, so it now expects a fresh secret made when the app starts on every address it serves: the player, Chromecast, UPnP, Roku and AirPlay loads and every HLS segment carry it, and anything else on the network gets a plain refusal. Before this, any device on the same network that found the proxy's port could have read local files through it or started transcoding work. The secret is made new on every start, is never saved, and needs no action from you. Real cast devices following the new addresses still want an owner check — please report a speaker or TV that stops playing.
+- Live and on-demand HLS through the proxy now start from the first ready segment instead of encoding a whole incompatible file before anything can play, and a stalled source can no longer hold the stream forever: the wait is bounded and the encoder is stopped when it expires.
+- 10-bit H.264 (High 10, yuv420p10le and similar) is now recognised as something cast receivers reject and is transcoded to ordinary 8-bit H.264 like HEVC and AV1, instead of being stream-copied and refused by the device. Real-device playback of 10-bit sources still wants an owner check.
+
 ## 0.1.141
 
 - Chromecast casting now transcodes unsupported video or audio (HEVC, AV1, Opus and similar) to H.264/AAC on the HLS relay instead of failing to play, while compatible media still stream-copies with no quality loss. A receiver that rejects a copied relay is retried once with the transcoded rendition. Automated tests cover codec selection, the retry bound, rendition separation and credential-safe diagnostics on all three platforms; playback on a real Chromecast still wants an owner check, so please report a channel that still will not start.

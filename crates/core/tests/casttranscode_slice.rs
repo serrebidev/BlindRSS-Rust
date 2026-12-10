@@ -15,6 +15,21 @@ fn codecs(video: &[&str], audio: &[&str]) -> StreamCodecs {
     StreamCodecs {
         video: video.iter().map(|s| s.to_string()).collect(),
         audio: audio.iter().map(|s| s.to_string()).collect(),
+        video_profiles: Vec::new(),
+        video_pix_fmts: Vec::new(),
+    }
+}
+
+fn codecs_with_video_detail(
+    video: &[&str],
+    audio: &[&str],
+    profiles: &[&str],
+    pix_fmts: &[&str],
+) -> StreamCodecs {
+    StreamCodecs {
+        video_profiles: profiles.iter().map(|s| s.to_string()).collect(),
+        video_pix_fmts: pix_fmts.iter().map(|s| s.to_string()).collect(),
+        ..codecs(video, audio)
     }
 }
 
@@ -31,14 +46,21 @@ fn ffprobe_json_fixtures_parse_by_stream_kind() {
             {"codec_type":"subtitle","codec_name":"mov_text"}]}"#,
     )
     .unwrap();
-    assert_eq!(compatible, codecs(&["h264"], &["aac"]));
+    assert_eq!(compatible.video, ["h264"]);
+    assert_eq!(compatible.audio, ["aac"]);
+    // No profile/pix_fmt in the fixture: parallel entries stay
+    // empty and the stream copies, as before.
+    assert_eq!(compatible.video_profiles, [""]);
+    assert_eq!(compatible.video_pix_fmts, [""]);
+    assert!(!needs_transcode(&compatible));
     let incompatible = parse_ffprobe_json(
         r#"{"streams":[
             {"codec_type":"video","codec_name":"hevc"},
             {"codec_type":"audio","codec_name":"opus"}]}"#,
     )
     .unwrap();
-    assert_eq!(incompatible, codecs(&["hevc"], &["opus"]));
+    assert_eq!(incompatible.video, ["hevc"]);
+    assert_eq!(incompatible.audio, ["opus"]);
     assert_eq!(parse_ffprobe_json("not json"), None);
     assert_eq!(parse_ffprobe_json("{}"), None);
 }
@@ -49,7 +71,11 @@ fn ffmpeg_banner_fallback_parses_video_and_audio_only() {
         Stream #0:0[0x100]: Video: hevc (Main), yuv420p(tv)\n\
         Stream #0:1[0x101](eng): Audio: aac (LC), 48000 Hz\n\
         Stream #0:2[0x102]: Subtitle: dvb_subtitle\n";
-    assert_eq!(parse_ffmpeg_banner(banner), codecs(&["hevc"], &["aac"]));
+    let parsed = parse_ffmpeg_banner(banner);
+    assert_eq!(parsed.video, ["hevc"]);
+    assert_eq!(parsed.audio, ["aac"]);
+    assert_eq!(parsed.video_profiles, ["main"]);
+    assert_eq!(parsed.video_pix_fmts, ["yuv420p"]);
     assert_eq!(parse_ffmpeg_banner(""), StreamCodecs::default());
 }
 
@@ -114,6 +140,70 @@ fn command_selection_handles_audio_only_and_unknown() {
         let args = hls_codec_args(&unknown, 6, false);
         assert!(has_pair(&args, "-c", "copy"), "{unknown:?}");
     }
+}
+
+#[test]
+fn h264_10bit_is_incompatible_and_transcodes_video_only() {
+    // ffprobe fixture: High 10 profile, yuv420p10le pixels.
+    let probed = parse_ffprobe_json(
+        r#"{"streams":[
+            {"codec_type":"video","codec_name":"h264","profile":"High 10","pix_fmt":"yuv420p10le"},
+            {"codec_type":"audio","codec_name":"aac","profile":"LC"}]}"#,
+    )
+    .unwrap();
+    assert_eq!(probed.video_profiles, ["high 10"]);
+    assert_eq!(probed.video_pix_fmts, ["yuv420p10le"]);
+    assert!(needs_transcode(&probed));
+    assert_eq!(
+        effective_relay_mode(RelayMode::Copy, &probed),
+        RelayMode::Transcode
+    );
+    let args = hls_codec_args(&probed, 6, false);
+    assert!(has_pair(&args, "-c:v", "libx264"), "{args:?}");
+    // The rendition itself is pinned to 8-bit, or an encoder
+    // keeping the source depth would hand back High 10.
+    assert!(has_pair(&args, "-pix_fmt", "yuv420p"), "{args:?}");
+    assert!(has_pair(&args, "-c:a", "copy"), "{args:?}");
+
+    // Pix-fmt evidence alone (profile unreported) also bites,
+    // as does a 10-bit banner line; 8-bit High does not.
+    for ten_bit in [
+        codecs_with_video_detail(&["h264"], &["aac"], &["high"], &["yuv420p10le"]),
+        codecs_with_video_detail(&["h264"], &["aac"], &["high 10"], &["yuv420p"]),
+        codecs_with_video_detail(&["h264"], &["aac"], &["high 4:2:2"], &["yuv422p10le"]),
+        codecs_with_video_detail(&["h264"], &["aac"], &[""], &["yuv444p12le"]),
+    ] {
+        assert!(needs_transcode(&ten_bit), "{ten_bit:?}");
+        assert_eq!(
+            effective_relay_mode(RelayMode::Copy, &ten_bit),
+            RelayMode::Transcode
+        );
+    }
+    let banner = "Stream #0:0: Video: h264 (High 10), yuv420p10le(tv, bt709)\n\
+        Stream #0:1: Audio: aac (LC), 48000 Hz\n";
+    let from_banner = parse_ffmpeg_banner(banner);
+    assert_eq!(from_banner.video_profiles, ["high 10"]);
+    assert_eq!(from_banner.video_pix_fmts, ["yuv420p10le"]);
+    assert!(needs_transcode(&from_banner));
+
+    for eight_bit in [
+        codecs_with_video_detail(&["h264"], &["aac"], &["high"], &["yuv420p"]),
+        codecs_with_video_detail(&["h264"], &["aac"], &["baseline"], &["nv12"]),
+        codecs(&["h264"], &["aac"]),
+    ] {
+        assert!(!needs_transcode(&eight_bit), "{eight_bit:?}");
+        assert_eq!(
+            effective_relay_mode(RelayMode::Copy, &eight_bit),
+            RelayMode::Copy
+        );
+    }
+    // Unlisted codecs keep the ladder: unknown names copy even
+    // with profile text attached; a listed bad codec still
+    // transcodes on its name alone whatever the profile says.
+    let unknown = codecs_with_video_detail(&["unknown"], &["aac"], &["high 10"], &["yuv420p10le"]);
+    assert!(!needs_transcode(&unknown));
+    let hevc = codecs_with_video_detail(&["hevc"], &["aac"], &["main"], &["yuv420p"]);
+    assert!(needs_transcode(&hevc));
 }
 
 #[test]

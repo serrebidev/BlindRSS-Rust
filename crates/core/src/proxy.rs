@@ -6,20 +6,99 @@
 //! format they cannot take directly. One server per process,
 //! started on demand:
 //!
-//!   GET /stream?url=<enc>   relay a remote URL (Range passed
-//!                           through so devices can seek)
-//!   GET /file?path=<enc>    serve a local file with Range
-//!   GET /hls?url=<enc>      ffmpeg-transcoded HLS playlist +
-//!                           segments for picky renderers
+//!   GET /t/<token>/stream?url=<enc>   relay a remote URL
+//!                           (Range passed through so devices
+//!                           can seek)
+//!   GET /t/<token>/file?path=<enc>    serve a local file
+//!                           with Range
+//!   GET /t/<token>/hls?url=<enc>      ffmpeg-transcoded HLS
+//!                           playlist + segments for picky
+//!                           renderers
 //!
 //! The base URL uses the machine's LAN address so other
-//! devices can reach it.
+//! devices can reach it. The listener binds 0.0.0.0 (receivers
+//! are other devices), so every route requires the per-process
+//! token: an unauthenticated LAN caller must not be able to
+//! read local files through /file or start encodes through
+//! /play, /eq or /hls. The token rides as a path prefix
+//! (`/t/<token>/...`) rather than a query parameter so HLS
+//! segment URLs — rewritten to absolute URLs by `serve_hls`
+//! from the same central builder — carry it in the path a
+//! receiver requests verbatim, with no query to drop. The
+//! token is generated per process, never persisted, and never
+//! logged by this module (diagnostics render URLs through
+//! `castmedia::redact_url_for_log`, which drops the path).
 
 use std::io::{Read, Write};
 use std::net::TcpListener;
 use std::sync::OnceLock;
 
 static BASE: OnceLock<String> = OnceLock::new();
+
+static TOKEN: OnceLock<String> = OnceLock::new();
+
+/// The per-process proxy token: 32 bytes (256 bits) from the
+/// OS RNG (`rsa::rand_core::OsRng`, the same source RAOP keys
+/// use — no new dependency), hex-encoded. Generated once,
+/// held only in memory, never persisted and never logged:
+/// callers receive it only inside URLs built for the player
+/// or a receiver this process chose to hand media to.
+fn token() -> &'static str {
+    TOKEN.get_or_init(|| {
+        use rsa::rand_core::{OsRng, RngCore};
+        let mut bytes = [0u8; 32];
+        OsRng.fill_bytes(&mut bytes);
+        bytes.iter().map(|b| format!("{b:02x}")).collect()
+    })
+}
+
+/// Constant-time token comparison: the loop runs over the
+/// expected token's bytes whatever the presented value holds
+/// (a missing byte contributes 0 and folds into the
+/// accumulator), so a wrong-length guess costs the same pass
+/// as a full-length one. The token's length is not secret —
+/// every minted token is 64 hex chars — so comparing lengths
+/// up front would also be safe; this avoids even that branch.
+fn token_matches(presented: &str, expected: &str) -> bool {
+    let mut diff: u32 = (presented.len() ^ expected.len()) as u32;
+    for (i, &want) in expected.as_bytes().iter().enumerate() {
+        let got = presented.as_bytes().get(i).copied().unwrap_or(0);
+        diff |= u32::from(want ^ got);
+    }
+    diff == 0
+}
+
+/// Strip the `/t/<token>` prefix from a request path when the
+/// presented token matches `expected` in constant time,
+/// returning the inner route (`/stream`, `/hlsseg/<hash>/<f>`,
+/// ...). `None` for a missing prefix or a mismatched token —
+/// the caller answers a bare 401 with no detail about which
+/// part failed.
+fn strip_token_prefix<'a>(path: &'a str, expected: &str) -> Option<&'a str> {
+    let rest = path.strip_prefix("/t/")?;
+    let (presented, has_inner) = match rest.split_once('/') {
+        Some((presented, _)) => (presented, true),
+        None => (rest, false),
+    };
+    if !token_matches(presented, expected) {
+        return None;
+    }
+    // The suffix after "/t/<token>": "/stream" for routes,
+    // "" for a bare token with no route after it.
+    if has_inner {
+        Some(&path[3 + presented.len()..])
+    } else {
+        Some(&path[path.len()..])
+    }
+}
+
+/// The authenticated proxy base (`http://<lan-ip>:<port>/t/<token>`):
+/// the ONE builder every proxy URL in the app goes through, so
+/// player, cast (Chromecast/UPnP/Roku) and HLS segment URLs
+/// all carry the token the same way.
+fn authed_base() -> String {
+    format!("{}/t/{}", ensure_started(), token())
+}
 
 /// The LAN IPv4 address other devices can reach us at (the
 /// UDP-connect trick: no traffic is sent).
@@ -35,8 +114,12 @@ pub fn lan_ip() -> String {
     "127.0.0.1".to_string()
 }
 
-/// Start the proxy if needed and return its base URL
-/// (http://<lan-ip>:<port>).
+/// Start the proxy if needed and return its unauthenticated
+/// base URL (http://<lan-ip>:<port>). Callers must not hand
+/// this to a player or receiver: every served URL goes
+/// through the builders below (`stream_url`, `file_url`,
+/// `hls_url_for`, `eq_url`, `play_url`), which add the token
+/// prefix via `authed_base`.
 pub fn ensure_started() -> String {
     if let Some(base) = BASE.get() {
         return base.clone();
@@ -60,14 +143,14 @@ pub fn ensure_started() -> String {
 
 /// A proxy URL relaying `target` (for cast devices).
 pub fn stream_url(target: &str) -> String {
-    format!("{}/stream?url={}", ensure_started(), url_encode(target))
+    format!("{}/stream?url={}", authed_base(), url_encode(target))
 }
 
 /// A proxy URL serving a local file.
 pub fn file_url(path: &std::path::Path) -> String {
     format!(
         "{}/file?path={}",
-        ensure_started(),
+        authed_base(),
         url_encode(&path.to_string_lossy())
     )
 }
@@ -81,7 +164,7 @@ pub fn hls_url(target: &str) -> String {
 /// a transcoded rendition carries `transcode=1` so the serving
 /// route finds (or produces) the right segment directory.
 pub fn hls_url_for(target: &str, mode: crate::castmedia::RelayMode) -> String {
-    let mut url = format!("{}/hls?url={}", ensure_started(), url_encode(target));
+    let mut url = format!("{}/hls?url={}", authed_base(), url_encode(target));
     if mode == crate::castmedia::RelayMode::Transcode {
         url.push_str("&transcode=1");
     }
@@ -99,11 +182,7 @@ pub fn hls_relay_url(target: &str) -> String {
 
 /// The live-relay URL for `target` in `mode`.
 pub fn hls_relay_url_for(target: &str, mode: crate::castmedia::RelayMode) -> String {
-    let mut url = format!(
-        "{}/hls?url={}&mode=live",
-        ensure_started(),
-        url_encode(target)
-    );
+    let mut url = format!("{}/hls?url={}&mode=live", authed_base(), url_encode(target));
     if mode == crate::castmedia::RelayMode::Transcode {
         url.push_str("&transcode=1");
     }
@@ -217,6 +296,61 @@ fn drain_relay_stderr(
     });
 }
 
+/// Whether a relay directory holds a playlist and at least
+/// one segment — the point where the receiver may load the
+/// playlist URL immediately.
+fn relay_ready(dir: &std::path::Path, playlist: &std::path::Path) -> bool {
+    if !playlist.exists() {
+        return false;
+    }
+    std::fs::read_dir(dir)
+        .map(|mut entries| {
+            entries.any(|e| {
+                e.map(|e| e.file_name().to_string_lossy().starts_with("seg"))
+                    .unwrap_or(false)
+            })
+        })
+        .unwrap_or(false)
+}
+
+/// How a bounded relay wait ended.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RelayWait {
+    Ready,
+    Exited,
+    Timeout,
+}
+
+/// Poll for a relay's first output, bounded by `timeout`:
+/// ready as soon as playlist + first segment exist, failed
+/// when the encoder exits first, timed out when neither
+/// happens in time (the caller kills and reaps the child).
+/// `running` reports whether the encoder is still alive, so
+/// tests drive the whole policy with a fake. This bound is
+/// what the cold-VOD path shares with live relays — a stalled
+/// source can hold a relay (and its thread) for at most
+/// `timeout`, never forever.
+fn wait_for_relay_output(
+    dir: &std::path::Path,
+    playlist: &std::path::Path,
+    timeout: std::time::Duration,
+    running: &dyn Fn() -> bool,
+) -> RelayWait {
+    let deadline = std::time::Instant::now() + timeout;
+    loop {
+        if relay_ready(dir, playlist) {
+            return RelayWait::Ready;
+        }
+        if !running() {
+            return RelayWait::Exited;
+        }
+        if std::time::Instant::now() >= deadline {
+            return RelayWait::Timeout;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(100));
+    }
+}
+
 /// Start (or reuse) the HLS relay for `source` in the requested
 /// rendition, waiting until its playlist and first segment
 /// exist, and return the playlist URL to hand a receiver. A
@@ -312,38 +446,30 @@ fn start_hls_relay_effective(
         .unwrap_or_else(|p| p.into_inner())
         .insert(relay_key(source, mode), RelayEntry { child });
     // Wait for the playlist and a first segment (the receiver
-    // loads the URL as soon as we return it). Bounded: 15 s.
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(15);
-    loop {
-        let has_segment = std::fs::read_dir(&dir)
-            .map(|mut entries| {
-                entries.any(|e| {
-                    e.map(|e| e.file_name().to_string_lossy().starts_with("seg"))
-                        .unwrap_or(false)
-                })
-            })
-            .unwrap_or(false);
-        if playlist.exists() && has_segment {
-            return Ok((mode, url_for(mode)));
-        }
-        if !relay_running_for(source, mode) {
+    // loads the URL as soon as we return it). Bounded: 15 s,
+    // after which the child is killed and reaped by
+    // `stop_hls_relay_mode` — for live and VOD relays alike.
+    match wait_for_relay_output(&dir, &playlist, std::time::Duration::from_secs(15), &|| {
+        relay_running_for(source, mode)
+    }) {
+        RelayWait::Ready => Ok((mode, url_for(mode))),
+        RelayWait::Exited => {
             let tail = diag.lock().unwrap_or_else(|p| p.into_inner()).clone();
             stop_hls_relay_mode(source, mode);
             let detail = crate::castmedia::sanitize_ffmpeg_diagnostic(&tail, source);
-            return Err(if detail.is_empty() {
+            Err(if detail.is_empty() {
                 format!("HLS relay failed to start ({})", mode.suffix())
             } else {
                 format!("HLS relay failed to start ({}): {}", mode.suffix(), detail)
-            });
+            })
         }
-        if std::time::Instant::now() >= deadline {
+        RelayWait::Timeout => {
             stop_hls_relay_mode(source, mode);
-            return Err(format!(
+            Err(format!(
                 "HLS relay did not produce a playlist in time ({})",
                 mode.suffix()
-            ));
+            ))
         }
-        std::thread::sleep(std::time::Duration::from_millis(100));
     }
 }
 
@@ -355,7 +481,7 @@ fn start_hls_relay_effective(
 pub fn eq_url(target: &str, af: &str) -> String {
     format!(
         "{}/eq?url={}&af={}",
-        ensure_started(),
+        authed_base(),
         url_encode(target),
         url_encode(af)
     )
@@ -368,7 +494,7 @@ pub fn eq_url(target: &str, af: &str) -> String {
 /// common case: libVLC in Python opens them, wx MediaCtrl's
 /// DirectShow backend often does not).
 pub fn play_url(target: &str) -> String {
-    format!("{}/play?url={}", ensure_started(), url_encode(target))
+    format!("{}/play?url={}", authed_base(), url_encode(target))
 }
 
 /// Serve `url` transcoded through the ffmpeg `-af` chain as a
@@ -503,7 +629,14 @@ fn handle(mut stream: std::net::TcpStream) {
             }
         })
         .unwrap_or_default();
-    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let (raw_path, query) = target.split_once('?').unwrap_or((target, ""));
+    // Every route — media, playlist, segment, unknown — sits
+    // behind the per-process token prefix. A missing or wrong
+    // token gets a bare 401: no route detail, nothing about
+    // the expected token's shape beyond its (public) length.
+    let Some(path) = strip_token_prefix(raw_path, token()) else {
+        return respond(&mut stream, "401 Unauthorized", &[], b"unauthorized");
+    };
     match path {
         "/file" => {
             let Some(p) = query_param(query, "path") else {
@@ -780,77 +913,40 @@ fn serve_hls(stream: &mut std::net::TcpStream, url: &str, live: bool, transcode:
             dir = other;
             playlist = other_playlist;
         } else {
-            // Cold VOD request (the player path): produce the
-            // rendition synchronously, exactly as the relay
-            // starter does — probe once, copy compatible
-            // streams, transcode incompatible ones.
-            let codecs = if requested == RelayMode::Copy {
-                crate::castmedia::probe_source_codecs(url)
-            } else {
-                crate::castmedia::StreamCodecs::default()
-            };
-            let mode = crate::castmedia::effective_relay_mode(requested, &codecs);
-            dir = hls_dir_for(url, mode);
-            playlist = dir.join("index.m3u8");
-            if !playlist.exists() {
-                let Some(ffmpeg) = crate::silence::find_ffmpeg() else {
-                    return respond(stream, "503 Unavailable", &[], b"ffmpeg not found");
-                };
-                if url.starts_with('-') {
-                    return respond(stream, "400 Bad Request", &[], b"bad source");
+            // Cold VOD request (the player path): go through
+            // the relay starter like every other rendition
+            // instead of a synchronous full encode. The starter
+            // probes once (copy compatible streams, transcode
+            // incompatible ones), reuses a completed playlist,
+            // and returns as soon as playlist + first segment
+            // exist — the ffmpeg child keeps encoding behind
+            // the registered relay, bounded by the starter's
+            // 15 s wait (killed and reaped on timeout), so a
+            // stalled source can no longer hang this thread and
+            // an incompatible VOD no longer re-encodes whole
+            // before the first playlist byte.
+            match start_hls_relay_effective(url, false, requested) {
+                Ok((mode, _)) => {
+                    dir = hls_dir_for(url, mode);
+                    playlist = dir.join("index.m3u8");
                 }
-                let _ = std::fs::create_dir_all(&dir);
-                let codec_args =
-                    crate::castmedia::hls_codec_args(&codecs, 6, requested == RelayMode::Transcode);
-                let args = crate::castmedia::build_hls_argv(
-                    url,
-                    &codec_args,
-                    false,
-                    &dir.join("seg%05d.ts").to_string_lossy(),
-                    &playlist.to_string_lossy(),
-                );
-                let output = std::process::Command::new(&ffmpeg)
-                    .args(&args)
-                    .stdout(std::process::Stdio::null())
-                    .stderr(std::process::Stdio::piped())
-                    .output();
-                match output {
-                    Ok(out) if out.status.success() => {}
-                    Ok(out) => {
-                        let detail = crate::castmedia::sanitize_ffmpeg_diagnostic(
-                            &String::from_utf8_lossy(&out.stderr),
-                            url,
-                        );
-                        let body = if detail.is_empty() {
-                            b"ffmpeg failed".to_vec()
-                        } else {
-                            format!("ffmpeg failed ({}): {}", mode.suffix(), detail).into_bytes()
-                        };
-                        return respond(stream, "502 Bad Gateway", &[], &body);
-                    }
-                    Err(_) => return respond(stream, "502 Bad Gateway", &[], b"ffmpeg failed"),
-                }
+                Err(_) => return respond(stream, "502 Bad Gateway", &[], b"relay failed"),
             }
         }
     }
     match std::fs::read(&playlist) {
-        Ok(mut text) => {
+        Ok(text) => {
             // Rewrite segment references to our segment route.
-            let base = BASE.get().cloned().unwrap_or_default();
+            // ffmpeg writes bare `seg00000.ts` lines; receivers
+            // resolve them against the playlist URL, so the
+            // rewrite must hand back absolute segment URLs —
+            // built from the same `authed_base` as every other
+            // proxy URL, token path prefix included, so the
+            // segment request a receiver makes carries auth
+            // in its path with nothing for it to drop.
             let body = String::from_utf8_lossy(&text).to_string();
-            let mut out = String::new();
-            for line in body.lines() {
-                if line.starts_with("seg") {
-                    out.push_str(&format!(
-                        "{base}/hlsseg/{}/{line}\n",
-                        dir.file_name().unwrap().to_string_lossy()
-                    ));
-                } else {
-                    out.push_str(line);
-                    out.push('\n');
-                }
-            }
-            text = out.into_bytes();
+            let dir_name = dir.file_name().unwrap().to_string_lossy().into_owned();
+            let text = rewrite_playlist_segments(&body, &authed_base(), &dir_name).into_bytes();
             respond(
                 stream,
                 "200 OK",
@@ -860,6 +956,23 @@ fn serve_hls(stream: &mut std::net::TcpStream, url: &str, live: bool, transcode:
         }
         Err(_) => respond(stream, "404 Not Found", &[], b"no playlist"),
     }
+}
+
+/// Rewrite an ffmpeg playlist's bare segment lines to
+/// absolute segment URLs under `authed` (the token-prefixed
+/// proxy base) and rendition directory `dir_name`. All other
+/// lines pass through unchanged.
+fn rewrite_playlist_segments(body: &str, authed: &str, dir_name: &str) -> String {
+    let mut out = String::new();
+    for line in body.lines() {
+        if line.starts_with("seg") {
+            out.push_str(&format!("{authed}/hlsseg/{dir_name}/{line}\n"));
+        } else {
+            out.push_str(line);
+            out.push('\n');
+        }
+    }
+    out
 }
 
 fn serve_hls_segment(stream: &mut std::net::TcpStream, rest: &str) {
@@ -888,6 +1001,187 @@ fn serve_hls_segment(stream: &mut std::net::TcpStream, rest: &str) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    fn unique_temp_dir(tag: &str) -> std::path::PathBuf {
+        static COUNTER: AtomicUsize = AtomicUsize::new(0);
+        let n = COUNTER.fetch_add(1, Ordering::Relaxed);
+        let nanos = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos())
+            .unwrap_or(0);
+        std::env::temp_dir().join(format!(
+            "blindrss-proxy-test-{tag}-{}-{nanos}-{n}",
+            std::process::id()
+        ))
+    }
+
+    #[test]
+    fn token_shape_and_constant_time_compare() {
+        let minted = token();
+        // 32 random bytes, hex: at least 128 bits, exactly 64
+        // lowercase-hex chars, stable for the process.
+        assert_eq!(minted.len(), 64);
+        assert!(
+            minted
+                .chars()
+                .all(|c| c.is_ascii_hexdigit() && !c.is_ascii_uppercase()),
+            "{minted}"
+        );
+        assert_eq!(token(), minted);
+
+        assert!(token_matches(minted, minted));
+        assert!(token_matches("", ""));
+        // Wrong value, wrong length both ways, prefix/suffix
+        // edits: every mismatch is false, never a panic.
+        let flipped = if minted.starts_with('0') {
+            format!("1{}", &minted[1..])
+        } else {
+            format!("0{}", &minted[1..])
+        };
+        assert!(!token_matches(&flipped, minted));
+        assert!(!token_matches(&minted[..63], minted));
+        assert!(!token_matches(&format!("{minted}0"), minted));
+        assert!(!token_matches("", minted));
+        assert!(!token_matches(minted, ""));
+        assert!(!token_matches("zzzz", minted));
+    }
+
+    #[test]
+    fn strip_token_prefix_gates_every_route_shape() {
+        let good = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        for route in [
+            "/stream?url=x",
+            "/file?path=x",
+            "/hls?url=x",
+            "/hls?url=x&mode=live&transcode=1",
+            "/eq?url=x&af=y",
+            "/play?url=x",
+            "/hlsseg/abc123/seg00000.ts",
+            "/unknown",
+        ] {
+            let path = format!("/t/{good}{route}");
+            // strip_token_prefix sees the path part only in
+            // production (query split off first); here the
+            // inner route keeps its query tail verbatim.
+            assert_eq!(
+                strip_token_prefix(&path, good),
+                Some(route),
+                "route {route}"
+            );
+            // Missing token, wrong token, empty token and a
+            // truncated token are all rejected alike.
+            assert_eq!(strip_token_prefix(route, good), None, "route {route}");
+            assert_eq!(
+                strip_token_prefix(&format!("/t/{}{route}", "f".repeat(64)), good),
+                None,
+                "route {route}"
+            );
+            assert_eq!(
+                strip_token_prefix(&format!("/t/{route}"), good),
+                None,
+                "route {route}"
+            );
+            assert_eq!(
+                strip_token_prefix(&format!("/t/{}{route}", &good[..32]), good),
+                None,
+                "route {route}"
+            );
+        }
+        assert_eq!(strip_token_prefix(&format!("/t/{good}"), good), Some(""));
+        assert_eq!(strip_token_prefix("", good), None);
+        assert_eq!(strip_token_prefix("/", good), None);
+        assert_eq!(strip_token_prefix("/t", good), None);
+    }
+
+    #[test]
+    fn playlist_rewrite_carries_token_into_segment_urls() {
+        let authed = format!("http://127.0.0.1:9999/t/{}", token());
+        let body = "#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXTINF:6.0,\nseg00000.ts\n#EXTINF:6.0,\nseg00001.ts\n#EXT-X-ENDLIST\n";
+        let out = rewrite_playlist_segments(body, &authed, "abc123");
+        assert!(
+            out.contains(&format!("{authed}/hlsseg/abc123/seg00000.ts")),
+            "{out}"
+        );
+        assert!(
+            out.contains(&format!("{authed}/hlsseg/abc123/seg00001.ts")),
+            "{out}"
+        );
+        assert!(out.contains("#EXT-X-ENDLIST"), "{out}");
+        assert!(!out.contains("\nseg00000.ts\n"), "{out}");
+    }
+
+    #[test]
+    fn relay_wait_is_bounded_and_ready_gated() {
+        let dir = unique_temp_dir("wait");
+        std::fs::create_dir_all(&dir).unwrap();
+        let playlist = dir.join("index.m3u8");
+        // Encoder exits before producing anything: Exited.
+        assert_eq!(
+            wait_for_relay_output(&dir, &playlist, std::time::Duration::from_secs(5), &|| {
+                false
+            }),
+            RelayWait::Exited
+        );
+        // Encoder alive but produces nothing: Timeout, well
+        // inside the budget a caller would pass.
+        let started = std::time::Instant::now();
+        assert_eq!(
+            wait_for_relay_output(
+                &dir,
+                &playlist,
+                std::time::Duration::from_millis(250),
+                &|| true
+            ),
+            RelayWait::Timeout
+        );
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+        // Playlist alone is not ready; playlist + segment is.
+        std::fs::write(&playlist, "#EXTM3U\n").unwrap();
+        assert!(!relay_ready(&dir, &playlist));
+        std::fs::write(dir.join("seg00000.ts"), b"x").unwrap();
+        assert!(relay_ready(&dir, &playlist));
+        assert_eq!(
+            wait_for_relay_output(&dir, &playlist, std::time::Duration::from_secs(5), &|| {
+                false
+            }),
+            RelayWait::Ready
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn completed_vod_playlist_is_reused_without_an_encode() {
+        // The cold-VOD path delegates to the relay starter;
+        // a completed playlist short-circuits there before any
+        // ffmpeg lookup, so this runs with no binary, network
+        // or encode. Transcode requested: no codec probe.
+        let unique = format!(
+            "http://x.test/completed-{}-{}.ts",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_nanos()
+        );
+        let dir = hls_dir_for(&unique, crate::castmedia::RelayMode::Transcode);
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("index.m3u8"),
+            "#EXTM3U\n#EXTINF:6.0,\nseg00000.ts\n#EXT-X-ENDLIST\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("seg00000.ts"), b"x").unwrap();
+        let url = start_hls_relay(&unique, false, crate::castmedia::RelayMode::Transcode)
+            .expect("completed playlist reuses");
+        assert!(url.contains("transcode=1"), "{url}");
+        assert!(
+            url.contains(&format!("/t/{}/", token())),
+            "starter URL carries the token"
+        );
+        stop_hls_relay(&unique);
+        assert!(!dir.exists());
+    }
 
     #[test]
     fn range_parsing() {

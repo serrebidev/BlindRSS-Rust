@@ -64,7 +64,9 @@ fn stream_route_passes_body_and_length_through() {
     let mut s = std::net::TcpStream::connect(format!("127.0.0.1:{pport}")).unwrap();
     s.set_read_timeout(Some(std::time::Duration::from_secs(20)))
         .unwrap();
-    let path = &proxy[proxy.find("/stream").unwrap()..];
+    // Full path from the host:port on, token prefix included
+    // (the proxy now requires /t/<token>/ on every route).
+    let path = proxy.split_once(&format!(":{pport}")).unwrap().1;
     let req = format!("GET {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n");
     s.write_all(req.as_bytes()).unwrap();
     let mut resp = Vec::new();

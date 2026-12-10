@@ -513,15 +513,27 @@ pub const BAD_AUDIO_CODECS: &[&str] = &[
 /// An empty entry means "not learned" (no ffprobe/ffprobe output
 /// or a failed probe) and selects the stream-copy fallback —
 /// exactly the pre-transcode behaviour, never a hard failure.
+///
+/// `video_profiles` / `video_pix_fmts` run parallel to `video`
+/// (one entry per video stream, empty string when the probe
+/// did not report one): codec name alone cannot tell a plain
+/// H.264 stream from a 10-bit one, and cast receivers that
+/// happily decode High profile reject High 10 / `yuv420p10le`
+/// in a TS/HLS rendition. Old probes without profile/pix_fmt
+/// evidence leave both empty and keep the copy behaviour.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct StreamCodecs {
     pub video: Vec<String>,
     pub audio: Vec<String>,
+    pub video_profiles: Vec<String>,
+    pub video_pix_fmts: Vec<String>,
 }
 
-/// Parse ffprobe's JSON stream listing
-/// (`-show_entries stream=codec_type,codec_name -of json`).
-/// Returns `None` on unparseable input.
+/// Parse ffprobe's JSON stream listing (`-show_entries
+/// stream=codec_type,codec_name,profile,pix_fmt -of json`).
+/// Returns `None` on unparseable input. Listings without
+/// profile/pix_fmt fields parse with empty parallel entries
+/// (the pre-10-bit-detection behaviour).
 pub fn parse_ffprobe_json(text: &str) -> Option<StreamCodecs> {
     let value: serde_json::Value = serde_json::from_str(text).ok()?;
     let mut codecs = StreamCodecs::default();
@@ -535,7 +547,18 @@ pub fn parse_ffprobe_json(text: &str) -> Option<StreamCodecs> {
             continue;
         };
         match stream.get("codec_type").and_then(|v| v.as_str()) {
-            Some("video") => codecs.video.push(name),
+            Some("video") => {
+                codecs.video.push(name);
+                let norm = |key: &str| {
+                    stream
+                        .get(key)
+                        .and_then(|v| v.as_str())
+                        .map(|s| s.trim().to_ascii_lowercase())
+                        .unwrap_or_default()
+                };
+                codecs.video_profiles.push(norm("profile"));
+                codecs.video_pix_fmts.push(norm("pix_fmt"));
+            }
             Some("audio") => codecs.audio.push(name),
             _ => {}
         }
@@ -545,7 +568,10 @@ pub fn parse_ffprobe_json(text: &str) -> Option<StreamCodecs> {
 
 /// Parse codec names from ffmpeg's `-i` banner (Python
 /// `_probe_codecs`'s fallback shape: `Stream #0:1[...]: Video: hevc`).
-/// Only video and audio streams are collected.
+/// Only video and audio streams are collected. Video lines also
+/// lend their profile (`h264 (High 10)`) and pixel format
+/// (`yuv420p10le(tv, ...)`) to the parallel profile/pix_fmt
+/// vectors, when the banner carries them.
 pub fn parse_ffmpeg_banner(text: &str) -> StreamCodecs {
     let mut codecs = StreamCodecs::default();
     for line in text.lines() {
@@ -554,15 +580,30 @@ pub fn parse_ffmpeg_banner(text: &str) -> StreamCodecs {
         }
         for (kind, marker) in [("video", ": Video: "), ("audio", ": Audio: ")] {
             if let Some((_, rest)) = line.split_once(marker) {
-                let name: String = rest
-                    .trim_start()
-                    .chars()
-                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
-                    .collect::<String>()
-                    .to_ascii_lowercase();
+                let trimmed = rest.trim_start();
+                let name_end = trimmed
+                    .find(|c: char| !(c.is_ascii_alphanumeric() || c == '_'))
+                    .unwrap_or(trimmed.len());
+                let name = trimmed[..name_end].to_ascii_lowercase();
                 if !name.is_empty() {
                     if kind == "video" {
                         codecs.video.push(name);
+                        let mut after = trimmed[name_end..].trim_start();
+                        let mut profile = String::new();
+                        if let Some(stripped) = after.strip_prefix('(')
+                            && let Some((inner, tail)) = stripped.split_once(')')
+                        {
+                            profile = inner.trim().to_ascii_lowercase();
+                            after = tail.trim_start();
+                        }
+                        codecs.video_profiles.push(profile);
+                        let after = after.trim_start_matches([',', ' ']);
+                        let pix_fmt: String = after
+                            .chars()
+                            .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                            .collect::<String>()
+                            .to_ascii_lowercase();
+                        codecs.video_pix_fmts.push(pix_fmt);
                     } else {
                         codecs.audio.push(name);
                     }
@@ -574,16 +615,66 @@ pub fn parse_ffmpeg_banner(text: &str) -> StreamCodecs {
     codecs
 }
 
-/// Whether any learned stream is one a receiver cannot take.
-pub fn needs_transcode(codecs: &StreamCodecs) -> bool {
+/// Whether one learned video stream is a 10-bit (or otherwise
+/// receiver-hostile pixel format) H.264 stream: receivers take
+/// 8-bit High profile but reject High 10 / 422 / 444 and
+/// `*10le` pixel formats in TS renditions. Only H.264 gets
+/// this test — other codecs already ride the `BAD_VIDEO_CODECS`
+/// ladder, and an unlisted codec keeps the copy behaviour.
+fn video_stream_needs_transcode(codec: &str, profile: &str, pix_fmt: &str) -> bool {
+    if BAD_VIDEO_CODECS.contains(&codec) {
+        return true;
+    }
+    if codec != "h264" && codec != "avc" && codec != "h.264" {
+        return false;
+    }
+    let profile = profile.trim().to_ascii_lowercase();
+    let pix_fmt = pix_fmt.trim().to_ascii_lowercase();
+    // 10-bit (the reported case) plus the other H.264 profiles
+    // Tier-2 decoders in cast devices do not accept.
+    profile.contains("10")
+        || profile.contains("4:2:2")
+        || profile.contains("4:4:4")
+        || profile.contains("422")
+        || profile.contains("444")
+        || pix_fmt.contains("10le")
+        || pix_fmt.contains("10be")
+        || pix_fmt.ends_with("10")
+        || pix_fmt.contains("p10")
+        || pix_fmt.contains("12le")
+        || pix_fmt.contains("12be")
+}
+
+fn video_needs_transcode(codecs: &StreamCodecs) -> bool {
+    codecs.video.iter().enumerate().any(|(i, codec)| {
+        let profile = codecs
+            .video_profiles
+            .get(i)
+            .map(String::as_str)
+            .unwrap_or("");
+        let pix_fmt = codecs
+            .video_pix_fmts
+            .get(i)
+            .map(String::as_str)
+            .unwrap_or("");
+        video_stream_needs_transcode(codec, profile, pix_fmt)
+    })
+}
+
+fn audio_needs_transcode(codecs: &StreamCodecs) -> bool {
     codecs
-        .video
+        .audio
         .iter()
-        .any(|c| BAD_VIDEO_CODECS.contains(&c.as_str()))
-        || codecs
-            .audio
-            .iter()
-            .any(|c| BAD_AUDIO_CODECS.contains(&c.as_str()))
+        .any(|c| BAD_AUDIO_CODECS.contains(&c.as_str()))
+}
+
+/// Whether any learned stream is one a receiver cannot take:
+/// a listed bad codec, or an H.264 stream whose probed
+/// profile/pixel format proves a 10-bit (High 10 /
+/// `yuv420p10le`-shaped) rendition. Unlisted codecs and
+/// streams with no profile evidence keep the copy behaviour.
+pub fn needs_transcode(codecs: &StreamCodecs) -> bool {
+    video_needs_transcode(codecs) || audio_needs_transcode(codecs)
 }
 
 /// The rendition a request selects given what the probe learned:
@@ -614,16 +705,8 @@ pub fn hls_codec_args(
     hls_time_secs: u32,
     force_transcode: bool,
 ) -> Vec<String> {
-    let video_transcode = force_transcode
-        || codecs
-            .video
-            .iter()
-            .any(|c| BAD_VIDEO_CODECS.contains(&c.as_str()));
-    let audio_transcode = force_transcode
-        || codecs
-            .audio
-            .iter()
-            .any(|c| BAD_AUDIO_CODECS.contains(&c.as_str()));
+    let video_transcode = force_transcode || video_needs_transcode(codecs);
+    let audio_transcode = force_transcode || audio_needs_transcode(codecs);
     if !video_transcode && !audio_transcode {
         return vec![
             "-c".into(),
@@ -635,7 +718,14 @@ pub fn hls_codec_args(
     let mut args: Vec<String> = Vec::new();
     let mut push_all = |items: &[&str]| args.extend(items.iter().map(|s| s.to_string()));
     if video_transcode {
-        push_all(&["-c:v", "libx264", "-preset", "veryfast"]);
+        // Pin the output to 8-bit yuv420p: a 10-bit source
+        // (HEVC Main 10, H.264 High 10) must not re-encode into
+        // a 10-bit H.264 rendition the receiver rejects the
+        // same way — the encoder's format negotiation alone
+        // would happily keep the depth.
+        push_all(&[
+            "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p",
+        ]);
     } else {
         push_all(&["-c:v", "copy"]);
     }
@@ -786,7 +876,7 @@ fn probe_source_codecs_uncached(source: &str) -> StreamCodecs {
             "-probesize",
             "2000000",
             "-show_entries",
-            "stream=codec_type,codec_name",
+            "stream=codec_type,codec_name,profile,pix_fmt",
             "-of",
             "json",
             source,

@@ -9486,3 +9486,69 @@ not yet verified.
 ## Backlog integration — issues #4, #5, #6, #8 (implemented, verification pending)
 
 Integration branch merges the Chromecast HLS transcode fallback (#4), menu-highlight F1 help (#5), the Deleted Articles tree view (#6) and the menu/feedback i18n pass (#8) onto release 0.1.140, keeping every section above. Cross-slice resolutions: the Deleted view's Restore item (M_RESTORE_ARTICLE, 2253) now maps by id to the deleted-articles guide section in topic_for_menu_id (the #5 every-fixed-id scan requires it), with the English dynamic labels (Restore {count} Articles, Delete {count} Articles Permanently) resolving through core's label templates; the label fallback itself stays English-only by design, so translated menus rely on the id-first resolution (named item, then tracked highlight, each by id before label) and a translated shown label with no id falls back to the open menu's section — submenu titles are the only id-less case. The #6 Deleted strings (tree label, context items with code-supplied Del accelerators, permanent-delete confirmations, restore-first/purge/restore status and announcement notes, and the retained dialog's duplicates of the same strings) now route through patois t() with named placeholders, and 13 new msgids carry translator-review draft translations in all 15 catalogs (no English copies; the new context items carry no mnemonic, matching their sibling Delete/Restore items, so none can collide in the article context menu). Tree order is All Articles, Favorites, Deleted Articles, categories, Smart Folders, Uncategorized last, all translated, and the source-shape tests assert that order. No version, workflow, Miniflux-trust or Windows-notification code changed. Still unverified everywhere it was unverified in the sections above: runner CI on the integrated tree, receiver playback of transcoded HLS, and NVDA passes for menu F1, the Deleted tree node, and localized spoken menus/status.
+
+## Proxy token, bounded cold VOD, H.264 10-bit (implemented, verification pending)
+
+Implemented on `fix/proxy-token-bounded-vod` (base `ab5ee18`, 0.1.141);
+no local gate ran (owner rule: runners only), so this records the
+implementation and its tests, NOT a verified ship. Runner CI and
+real-device verification remain outstanding.
+
+Local media proxy (`crates/core/src/proxy.rs`, binds 0.0.0.0 for LAN
+receivers): every route now requires a per-process token as a path
+prefix, `/t/<token>/...`. The token is 32 OS-RNG bytes hex-encoded
+(256 bits, `rsa::rand_core::OsRng` as RAOP already uses — no new
+dependency), held in a `OnceLock`, never persisted and never logged
+by the proxy; URL diagnostics render through `redact_url_for_log`,
+which drops the path. Comparison is constant-time over the expected
+token (`token_matches`). Missing/wrong tokens get a bare 401 before
+any routing, on `/stream`, `/file`, `/hls`, `/eq`, `/play`, segment
+and unknown paths alike. Path prefix (not query) was chosen after
+reading the serving code: `serve_hls` rewrites ffmpeg's bare
+`seg%05d.ts` playlist lines to absolute segment URLs, so building
+those from the same central `authed_base()` puts the token in the
+segment path a receiver requests verbatim — nothing relative for a
+receiver to resolve without it, and no query for a receiver (or
+proxy in between) to strip. All URL construction goes through
+`authed_base()`: `stream_url`, `file_url`, `hls_url_for`,
+`hls_relay_url_for`, `eq_url`, `play_url`, the relay starter's
+returned URLs, and the playlist segment rewrite
+(`rewrite_playlist_segments`). Existing app parsers split on
+`?url=`/`?path=` (cast `proxy_target`, cast `resume_key`), so the
+prefix is transparent to them and resume keys still exclude the
+token. `/file` was deliberately NOT restricted to registered paths:
+`file_url` callers span cast queue entries, main-window casting and
+player fallbacks with paths from downloads and user media, and a
+registration set keyed on canonicalization would risk silently
+breaking local-file casting for a defense the token already
+provides against unauthenticated LAN callers; residual risk is a
+token leaked from a URL handed to a receiver (by design) or sniffed
+on the LAN, accepted and noted here.
+
+Cold non-live `serve_hls` no longer runs ffmpeg `Command::output()`
+to completion. It delegates to `start_hls_relay_effective` (probe,
+copy/transcode selection, completed-playlist reuse unchanged) whose
+wait is now the extracted bounded `wait_for_relay_output` (15 s;
+`Ready`/`Exited`/`Timeout`, kill+reap via `stop_hls_relay_mode` on
+failure): playlist serving starts at the first segment and a
+stalled source holds the thread at most 15 s. Live relay behaviour
+is unchanged.
+
+H.264 10-bit: `StreamCodecs` gains parallel `video_profiles` /
+`video_pix_fmts` from ffprobe (`profile,pix_fmt` now requested) and
+the ffmpeg banner fallback. An H.264 stream whose profile/pix_fmt
+proves 10-bit (High 10, `*10le`, `*12le`, High 4:2:2/4:4:4) joins
+the incompatible set in `needs_transcode` and `hls_codec_args`
+(shared `video_needs_transcode`), and transcoded renditions pin
+`-pix_fmt yuv420p` so a 10-bit source cannot re-encode into a
+10-bit H.264 the receiver rejects anyway. Unlisted codecs keep the
+previous ladder (copy unless listed bad); streams with no
+profile evidence copy as before.
+
+Device verification owed (no receiver was available to this slice):
+cast a local file, a remote MP3, a TS channel (live relay, copy and
+transcode), an HEVC file and an H.264 High 10 file to a real
+Chromecast, a UPnP/DLNA renderer and a Roku; confirm each plays,
+seeking works where it did before, and segments after the first
+still authenticate. PLAYING on the built-in player through
+`/stream`, `/play` and `/eq` likewise wants the owner's pass.
