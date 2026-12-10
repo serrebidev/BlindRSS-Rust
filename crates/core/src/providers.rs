@@ -1249,6 +1249,9 @@ impl MinifluxClient {
             .get_i64("miniflux_per_feed_refresh_timeout_s", 18);
         let timeout = base_timeout.max(if floor == 0 { 18 } else { floor }) as u64;
         let mut errors = Vec::new();
+        // First transport diagnostic (certificate, hostname or
+        // network), reported once instead of per feed (issue #5).
+        let mut transport_diagnostic: Option<String> = None;
         std::thread::scope(|scope| {
             let (tx, rx) = std::sync::mpsc::channel();
             let mut queue = ids.iter().copied();
@@ -1264,11 +1267,9 @@ impl MinifluxClient {
                     let tx = tx.clone();
                     scope.spawn(move || {
                         // Every worker owns its HTTP agent; no shared session crosses threads.
-                        let config = ureq::Agent::config_builder()
-                            .user_agent(crate::http::user_agent())
-                            .timeout_global(Some(std::time::Duration::from_secs(timeout)))
-                            .build();
-                        let result = ureq::Agent::new_with_config(config)
+                        // System trust store like every Miniflux path (issue #5),
+                        // with this pool's own timeout preserved.
+                        let result = crate::http::system_trust_agent_with(timeout, None, true)
                             .put(&format!("{}/v1/feeds/{id}/refresh", self.base_url))
                             .header("X-Auth-Token", &self.api_key)
                             .send_empty();
@@ -1277,17 +1278,26 @@ impl MinifluxClient {
                             Err(ureq::Error::StatusCode(s)) => Some(*s),
                             Err(_) => None,
                         };
-                        let _ = tx.send((id, result.is_ok(), status));
+                        let diagnostic = match &result {
+                            Err(e) if !matches!(e, ureq::Error::StatusCode(_)) => {
+                                Some(self.connection_error("feed refresh", e))
+                            }
+                            _ => None,
+                        };
+                        let _ = tx.send((id, result.is_ok(), status, diagnostic));
                     });
                     active += 1;
                 }
                 if active == 0 {
                     break;
                 }
-                let Ok((id, ok, status)) = rx.recv() else {
+                let Ok((id, ok, status, diagnostic)) = rx.recv() else {
                     break;
                 };
                 active -= 1;
+                if transport_diagnostic.is_none() {
+                    transport_diagnostic = diagnostic;
+                }
                 let mut state = self.refresh_state.lock().unwrap_or_else(|p| p.into_inner());
                 if ok {
                     state.failures.remove(&id);
@@ -1335,17 +1345,31 @@ impl MinifluxClient {
         if errors.is_empty() {
             Ok(())
         } else {
-            Err(format!("Miniflux refresh failed: {}", errors.join("; ")))
+            match transport_diagnostic {
+                Some(diagnostic) => Err(format!(
+                    "Miniflux refresh failed: {}. {diagnostic}",
+                    errors.join("; ")
+                )),
+                None => Err(format!("Miniflux refresh failed: {}", errors.join("; "))),
+            }
         }
+    }
+
+    /// Credential-safe connection diagnostic for this server
+    /// (issue #5): certificate, hostname, authentication and
+    /// network failures are told apart, and the API key, URL
+    /// credentials, path and query are never shown.
+    fn connection_error(&self, action: &str, error: &ureq::Error) -> String {
+        crate::http::connection_diagnostic("Miniflux", action, &self.base_url, &self.api_key, error)
     }
 
     fn get_json<T: for<'de> Deserialize<'de>>(&self, path: &str) -> Result<T, String> {
         let url = format!("{}{}", self.base_url, path);
-        let mut resp = crate::http::agent()
+        let mut resp = crate::http::system_trust_agent()
             .get(&url)
             .header("X-Auth-Token", &self.api_key)
             .call()
-            .map_err(|e| format!("GET {path} failed: {e}"))?;
+            .map_err(|e| self.connection_error(&format!("GET {path}"), &e))?;
         let text = resp
             .body_mut()
             .read_to_string()
@@ -1402,12 +1426,12 @@ impl MinifluxClient {
 
     pub fn set_status_remote(&self, entry_ids: &[i64], status: &str) -> Result<(), String> {
         let body = serde_json::json!({"entry_ids": entry_ids, "status": status});
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .put(&format!("{}/v1/entries", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
             .send(body.to_string())
-            .map_err(|e| format!("mark read failed: {e}"))?;
+            .map_err(|e| self.connection_error("mark read", &e))?;
         Ok(())
     }
 
@@ -1429,11 +1453,11 @@ impl MinifluxClient {
             }
             format!("/v1/users/{}/mark-all-as-read", me.id)
         };
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .put(&format!("{}{path}", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .send_empty()
-            .map_err(|e| format!("mark all read failed: {e}"))?;
+            .map_err(|e| self.connection_error("mark all read", &e))?;
         Ok(())
     }
 
@@ -1448,14 +1472,14 @@ impl MinifluxClient {
         let Some(id) = self.category_id(category)? else {
             return Err(format!("Miniflux category not found: {category}"));
         };
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .put(&format!(
                 "{}/v1/categories/{id}/mark-all-as-read",
                 self.base_url
             ))
             .header("X-Auth-Token", &self.api_key)
             .send_empty()
-            .map_err(|e| format!("mark category read failed: {e}"))?;
+            .map_err(|e| self.connection_error("mark category read", &e))?;
         Ok(())
     }
 
@@ -1474,11 +1498,11 @@ impl MinifluxClient {
     /// Export the account's subscriptions as OPML
     /// (GET /v1/export).
     pub fn opml_export(&self) -> Result<String, String> {
-        let mut resp = crate::http::agent()
+        let mut resp = crate::http::system_trust_agent()
             .get(&format!("{}/v1/export", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .call()
-            .map_err(|e| format!("OPML export failed: {e}"))?;
+            .map_err(|e| self.connection_error("OPML export", &e))?;
         resp.body_mut()
             .read_to_string()
             .map_err(|e| format!("read failed: {e}"))
@@ -1488,12 +1512,12 @@ impl MinifluxClient {
     /// multipart form with the file part, built by hand —
     /// ureq's multipart feature is not enabled).
     pub fn opml_import(&self, opml_xml: &str) -> Result<(), String> {
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .post(&format!("{}/v1/import", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/xml; charset=utf-8")
             .send(opml_xml)
-            .map_err(|e| format!("OPML import failed: {e}"))?;
+            .map_err(|e| self.connection_error("OPML import", &e))?;
         Ok(())
     }
 
@@ -1502,14 +1526,14 @@ impl MinifluxClient {
     /// bulk endpoint answers 404/405, so the caller needs the
     /// code, not just a message (Audit 8 Task 27, F03).
     pub fn opml_import_result(&self, opml_xml: &str) -> Result<(), OpmlImportError> {
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .post(&format!("{}/v1/import", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/xml; charset=utf-8")
             .send(opml_xml)
             .map_err(|e| match e {
                 ureq::Error::StatusCode(code) => OpmlImportError::Http(code),
-                other => OpmlImportError::Other(format!("OPML import failed: {other}")),
+                other => OpmlImportError::Other(self.connection_error("OPML import", &other)),
             })?;
         Ok(())
     }
@@ -1560,7 +1584,7 @@ impl MinifluxClient {
             },
         };
         let body = serde_json::json!({"feed_url": feed_url, "category_id": category_id});
-        let mut resp = match crate::http::agent()
+        let mut resp = match crate::http::system_trust_agent()
             .post(&format!("{}/v1/feeds", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
@@ -1606,7 +1630,7 @@ impl MinifluxClient {
                         return Ok(fid);
                     }
                 }
-                return Err(format!("create feed failed: {e}"));
+                return Err(self.connection_error("create feed", &e));
             }
         };
         let text = resp
@@ -1623,11 +1647,11 @@ impl MinifluxClient {
 
     /// Delete a feed on the server (DELETE /v1/feeds/{id}).
     pub fn delete_feed_remote(&self, feed_id: i64) -> Result<(), String> {
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .delete(&format!("{}/v1/feeds/{feed_id}", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .call()
-            .map_err(|e| format!("delete feed failed: {e}"))?;
+            .map_err(|e| self.connection_error("delete feed", &e))?;
         Ok(())
     }
 
@@ -1655,12 +1679,12 @@ impl MinifluxClient {
 
     /// Create a server category; Miniflux categories are flat.
     pub fn create_category_remote(&self, title: &str) -> Result<i64, String> {
-        let mut response = crate::http::agent()
+        let mut response = crate::http::system_trust_agent()
             .post(&format!("{}/v1/categories", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
             .send(serde_json::json!({"title":title}).to_string())
-            .map_err(|e| format!("create category failed: {e}"))?;
+            .map_err(|e| self.connection_error("create category", &e))?;
         let text = response
             .body_mut()
             .read_to_string()
@@ -1709,12 +1733,12 @@ impl MinifluxClient {
     }
 
     fn put_feed(&self, feed_id: i64, body: serde_json::Value) -> Result<(), String> {
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .put(&format!("{}/v1/feeds/{feed_id}", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
             .send(body.to_string())
-            .map_err(|e| format!("update feed failed: {e}"))?;
+            .map_err(|e| self.connection_error("update feed", &e))?;
         Ok(())
     }
 
@@ -1726,12 +1750,12 @@ impl MinifluxClient {
             return Ok(false);
         };
         let body = serde_json::json!({"title": new_title});
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .put(&format!("{}/v1/categories/{id}", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
             .send(body.to_string())
-            .map_err(|e| format!("rename category failed: {e}"))?;
+            .map_err(|e| self.connection_error("rename category", &e))?;
         Ok(true)
     }
 
@@ -1743,24 +1767,24 @@ impl MinifluxClient {
         let Some(id) = self.category_id(title)? else {
             return Ok(false);
         };
-        match crate::http::agent()
+        match crate::http::system_trust_agent()
             .delete(&format!("{}/v1/categories/{id}", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .call()
         {
             Ok(_) => Ok(true),
             Err(ureq::Error::StatusCode(_)) => Ok(false),
-            Err(e) => Err(format!("delete category failed: {e}")),
+            Err(e) => Err(self.connection_error("delete category", &e)),
         }
     }
 
     /// Toggle an entry's bookmark (Miniflux's favorite).
     pub fn toggle_bookmark_remote(&self, entry_id: i64) -> Result<(), String> {
-        crate::http::agent()
+        crate::http::system_trust_agent()
             .put(&format!("{}/v1/entries/{entry_id}/bookmark", self.base_url))
             .header("X-Auth-Token", &self.api_key)
             .send_empty()
-            .map_err(|e| format!("bookmark failed: {e}"))?;
+            .map_err(|e| self.connection_error("bookmark", &e))?;
         Ok(())
     }
 
@@ -2060,13 +2084,10 @@ impl MinifluxClient {
             self.refresh_config
                 .get_i64("browser_feed_fallback_timeout_seconds", 90) as f64,
         );
-        let config = ureq::Agent::config_builder()
-            .user_agent(crate::http::user_agent())
-            .timeout_connect(Some(std::time::Duration::from_secs(3)))
-            .timeout_global(Some(std::time::Duration::from_secs(timeout_s)))
-            .http_status_as_error(false)
-            .build();
-        let mut resp = ureq::Agent::new_with_config(config)
+        // Same origin as Miniflux, so the same system trust store
+        // (issue #5); its short connect timeout and status-aware
+        // handling are preserved.
+        let mut resp = crate::http::system_trust_agent_with(timeout_s, Some(3), false)
             .post(&endpoint)
             .header("X-Auth-Token", &self.api_key)
             .header("Content-Type", "application/json")
