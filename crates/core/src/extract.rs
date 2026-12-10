@@ -82,6 +82,15 @@ const GATE_MARKERS: &[&str] = &[
     // The silent Challenge interstitial defines window.gokuProps
     // for its challenge script; a real page never does.
     "gokuprops",
+    // Both AWS WAF challenge forms (issue #63): the JavaScript
+    // token challenge (AwsWafIntegration) and the CAPTCHA puzzle
+    // (the challenge container). Gate judgement also requires a
+    // thin extraction / little visible text (see looks_gated and
+    // the cascade gate rule), so a real article merely carrying
+    // WAF machinery still reads.
+    "awswafintegration",
+    "awscaptcha",
+    "challenge-container",
     "press & hold to confirm you",
     "please make sure your browser supports javascript and cookies",
     "block reference id",
@@ -424,7 +433,8 @@ fn patch_json_ld_missing_lead(json_text: &str, alts: &[&str]) -> String {
 
 /// JSON-LD articleBody recovery (Python `_extract_json_ld_text`):
 /// longest `articleBody`/`text` value in any ld+json block, at
-/// least 120 chars. Markup bodies keep their paragraph structure
+/// least 40 chars (issue #61: a complete short story must not be
+/// discarded for length alone). Markup bodies keep their paragraph structure
 /// and any standfirst before the first tag; plain bodies are
 /// entity-decoded; leaked script code is stripped before the
 /// length comparison so junk cannot win on bulk.
@@ -512,7 +522,7 @@ fn json_ld_text(html: &str) -> String {
         .into_iter()
         .max_by_key(|t| t.chars().count())
         .unwrap_or_default();
-    if best.chars().count() < 120 {
+    if best.chars().count() < 40 {
         return String::new();
     }
     best
@@ -2949,7 +2959,10 @@ fn extract_article_impl(
                 source: "feed",
             };
         }
-        if base_chars == 0 && second_chars == 0 {
+        // Both engines empty is only giving up when the page
+        // carries no structured-data body either (issue #61:
+        // a JSON-LD-only page is exactly this shape).
+        if base_chars == 0 && second_chars == 0 && json_ld_text(html).is_empty() {
             return ExtractOutcome::Empty;
         }
     }
@@ -3103,8 +3116,9 @@ fn extract_article_impl(
 //      its position and target selection and resolves to
 //      no body until a compatible transport lands)
 //   -> Jina reader as text (only when a gate was seen)
-//   -> Smry (always)
-//   -> Wayback Machine (always)
+//   -> Smry, then the Wayback Machine (within the shared
+//      90-second deadline; third-party stages only for public
+//      URLs, sanitized per `recovery_url`)
 //   -> the warm browser (only when a gate was seen, the
 //      site holds no stored clearance, and the per-host
 //      failure cooldown has lapsed)
@@ -3230,10 +3244,174 @@ fn url_encode(s: &str) -> String {
 
 /// True when the body looks like a bot gate (Python's
 /// `_looks_like_bot_interstitial` approximation over the
-/// ported marker set).
+/// ported marker set). Size alone never acquits a marked page
+/// (issue #63): a challenge padded past 60,000 bytes with
+/// scripts and styles still has almost nothing to read, while
+/// a real story carrying security machinery has visible text
+/// to spare.
+/// WAF machinery that also ships on ordinary article pages
+/// (the bot-control SDK and its container), so its presence
+/// alone proves nothing at any size: a page carrying only
+/// these markers is a gate only when it has almost no visible
+/// text (Python `_SCRIPT_GATE_MARKERS`).
+const SCRIPT_GATE_MARKERS: &[&str] = &["awswafintegration", "awscaptcha", "challenge-container"];
+
 fn looks_gated(body: &str) -> bool {
     let lower = body.to_lowercase();
-    gate_marker(&lower).is_some() && body.len() < 60_000
+    if gate_marker(&lower).is_none() {
+        return false;
+    }
+    let hard_marker = GATE_MARKERS
+        .iter()
+        .any(|m| !SCRIPT_GATE_MARKERS.contains(m) && lower.contains(*m));
+    if !hard_marker {
+        return char_count(&html_to_text(body)) < 600;
+    }
+    if body.len() < 60_000 {
+        return true;
+    }
+    char_count(&html_to_text(body)) < GATE_MAX_BODY_CHARS
+}
+
+/// Whether third-party full-text recovery (the Jina and Smry readers,
+/// the Wayback Machine, Sky's Google Translate route) may run at all
+/// (config `full_text_third_party_recovery`, default on: the services
+/// are a documented stage of the fallback chain). Off sends the
+/// article URL to no recovery service.
+static THIRD_PARTY_RECOVERY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(true);
+
+pub fn configure_recovery(cfg: &crate::config::Config) {
+    THIRD_PARTY_RECOVERY.store(
+        cfg.get_bool("full_text_third_party_recovery", true),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+}
+
+fn third_party_recovery_enabled() -> bool {
+    THIRD_PARTY_RECOVERY.load(std::sync::atomic::Ordering::Relaxed)
+}
+
+/// The article URL as a third-party recovery service may see it
+/// (BlindRSS issue #63): public http(s) only, with any embedded
+/// user/password, the query and the fragment removed — credentials,
+/// tracking parameters and signed tokens are the reader's business,
+/// not a stranger's. Intranet, loopback, private, link-local and
+/// address-spelling hosts are refused outright (None).
+///
+/// A query carrying anything beyond tracking parameters (the
+/// `archive.rs` tracking set) also refuses recovery: stripping
+/// `?id=42` would fetch a different page and could store the
+/// wrong article, so no recovery beats a wrong recovery and the
+/// feed body stays. The one deliberate exception is a Google
+/// News story URL, whose article-selecting token is in the path
+/// and whose query is locale decoration only; resolving it
+/// through the reader proxy is this edition's documented route.
+pub fn recovery_url(url: &str) -> Option<String> {
+    let mut parsed = url::Url::parse(url.trim()).ok()?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return None;
+    }
+    let public = match parsed.host()? {
+        url::Host::Domain(host) => public_recovery_domain(host),
+        url::Host::Ipv4(ip) => public_recovery_ipv4(ip),
+        url::Host::Ipv6(ip) => match ip.to_ipv4_mapped() {
+            Some(v4) => public_recovery_ipv4(v4),
+            None => {
+                let first = ip.segments()[0];
+                !(ip.is_loopback()
+                    || ip.is_unspecified()
+                    || ip.is_multicast()
+                    || first & 0xfe00 == 0xfc00
+                    || first & 0xffc0 == 0xfe80)
+            }
+        },
+    };
+    if !public {
+        return None;
+    }
+    let has_query = parsed.query().is_some_and(|q| !q.is_empty());
+    if has_query && !query_is_tracking_only(&parsed) && !is_google_news_story(&parsed) {
+        return None;
+    }
+    let _ = parsed.set_username("");
+    let _ = parsed.set_password(None);
+    parsed.set_query(None);
+    parsed.set_fragment(None);
+    Some(parsed.to_string())
+}
+
+/// True when every query parameter is a tracking parameter (the
+/// `archive.rs` set, plus the other common click ids): the query
+/// may be stripped without changing which page the URL names.
+fn query_is_tracking_only(parsed: &url::Url) -> bool {
+    parsed.query_pairs().all(|(key, _)| {
+        let key = key.to_ascii_lowercase();
+        key.starts_with("utm_")
+            || [
+                "fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid", "ref", "source",
+            ]
+            .contains(&key.as_str())
+    })
+}
+
+/// True for a Google News story URL: the token selecting the
+/// article is in the path, so its locale query may be stripped.
+fn is_google_news_story(parsed: &url::Url) -> bool {
+    let host = parsed.host_str().unwrap_or_default().to_ascii_lowercase();
+    if host != "news.google.com" && host != "www.news.google.com" {
+        return false;
+    }
+    let path = parsed.path().to_ascii_lowercase();
+    path.starts_with("/articles/")
+        || path.starts_with("/read/")
+        || path.starts_with("/rss/articles/")
+}
+
+fn public_recovery_domain(host: &str) -> bool {
+    // A trailing dot is the same host (localhost., nas.local.).
+    let host = host.trim_end_matches('.').to_ascii_lowercase();
+    // A single label (http://nas/story) is an intranet name; digits
+    // and dots alone are an address spelling, not a public name.
+    if !host.contains('.') || host.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        return false;
+    }
+    ![
+        ".localhost",
+        ".local",
+        ".lan",
+        ".home",
+        ".internal",
+        ".intranet",
+        ".corp",
+        ".arpa",
+    ]
+    .iter()
+    .any(|suffix| host.ends_with(suffix))
+}
+
+fn public_recovery_ipv4(ip: std::net::Ipv4Addr) -> bool {
+    let [a, b, ..] = ip.octets();
+    !(ip.is_private()
+        || ip.is_loopback()
+        || ip.is_link_local()
+        || ip.is_unspecified()
+        || ip.is_broadcast()
+        || ip.is_documentation()
+        || ip.is_multicast()
+        || a == 0
+        || a >= 240
+        || (a == 100 && (64..128).contains(&b)))
+}
+
+/// The recovery target for `url`, or None when third-party recovery
+/// is switched off or the URL may not leave the machine.
+fn recovery_target(url: &str) -> Option<String> {
+    if third_party_recovery_enabled() {
+        recovery_url(url)
+    } else {
+        None
+    }
 }
 
 /// Jina reader proxy as plain text (Python `_download_via_
@@ -3242,11 +3420,11 @@ fn looks_gated(body: &str) -> bool {
 /// plain text so no **labels**, * bullets or [text](url)
 /// debris reaches the reader.
 pub fn fetch_via_jina_text(url: &str) -> Option<String> {
-    let target = url
-        .trim()
+    let recovery = recovery_target(url)?;
+    let target = recovery
         .strip_prefix("https://")
-        .or_else(|| url.trim().strip_prefix("http://"))
-        .unwrap_or(url.trim());
+        .or_else(|| recovery.strip_prefix("http://"))
+        .unwrap_or(&recovery);
     if target.is_empty() {
         return None;
     }
@@ -3356,9 +3534,10 @@ pub fn parse_smry_stream(sse: &str) -> Option<(String, String)> {
 
 /// Smry reader endpoint (SSE).
 pub fn fetch_via_smry(url: &str) -> Option<(String, String)> {
+    let target = recovery_target(url)?;
     let api = format!(
         "https://smry.ai/api/article/auto/stream?url={}&uiLocale=en",
-        url_encode(url)
+        url_encode(&target)
     );
     let mut resp = crate::http::agent()
         .get(&api)
@@ -3370,6 +3549,12 @@ pub fn fetch_via_smry(url: &str) -> Option<(String, String)> {
         .ok()?;
     let sse = resp.body_mut().read_to_string().ok()?;
     let (title, text) = parse_smry_stream(&sse)?;
+    // Every fallback body is re-checked against the gate
+    // markers: Smry renders whatever page it was served,
+    // challenge pages included.
+    if looks_gated(&text) {
+        return None;
+    }
     let text = crate::postprocess::strip_android_authority_promo_text(&text, url).into_owned();
     (text.chars().count() >= 300).then_some((title, text))
 }
@@ -3396,11 +3581,14 @@ pub fn wayback_raw_url(snapshot: &str) -> String {
 }
 
 /// Wayback Machine: closest snapshot, raw form first
-/// (Python `_download_via_wayback`).
-pub fn fetch_via_wayback(url: &str, cookie_header: &str) -> Option<String> {
+/// (Python `_download_via_wayback`). The article site's cookies
+/// never go to archive.org, and only an archive.org snapshot URL
+/// is followed.
+pub fn fetch_via_wayback(url: &str) -> Option<String> {
+    let target = recovery_target(url)?;
     let api = format!(
         "https://archive.org/wayback/available?url={}",
-        url_encode(url)
+        url_encode(&target)
     );
     let mut resp = crate::http::agent().get(&api).call().ok()?;
     let text = resp.body_mut().read_to_string().ok()?;
@@ -3414,8 +3602,11 @@ pub fn fetch_via_wayback(url: &str, cookie_header: &str) -> Option<String> {
         .strip_prefix("http://")
         .map(|rest| format!("https://{rest}"))
         .unwrap_or(snap);
+    if !snap.starts_with("https://") || !host_matches(&snap, "archive.org") {
+        return None;
+    }
     for candidate in [wayback_raw_url(&snap), snap] {
-        if let Ok((bytes, ct)) = fetch_page_bytes(&candidate, cookie_header) {
+        if let Ok((bytes, ct)) = fetch_page_bytes(&candidate, "") {
             let body = decode_bytes(&bytes, &ct, "");
             if !body.trim().is_empty() && !looks_gated(&body) {
                 return Some(body);
@@ -3434,18 +3625,7 @@ pub fn fetch_via_sky_translate(url: &str) -> Option<String> {
     if host != "news.sky.com" {
         return None;
     }
-    let after_host = &url[url.find("news.sky.com")? + "news.sky.com".len()..];
-    let (path, query) = match after_host.split_once('?') {
-        Some((p, q)) => (p, q.to_string()),
-        None => (after_host, String::new()),
-    };
-    let path = if path.is_empty() { "/" } else { path };
-    let query = if query.is_empty() {
-        "_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en".to_string()
-    } else {
-        format!("{query}&_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en")
-    };
-    let proxy = format!("https://news-sky-com.translate.goog{path}?{query}");
+    let proxy = sky_translate_proxy_url(&recovery_target(url)?)?;
     let (bytes, ct) = fetch_page_bytes(&proxy, "").ok()?;
     let body = decode_bytes(&bytes, &ct, "");
     if body.trim().is_empty() || looks_gated(&body) {
@@ -3453,6 +3633,17 @@ pub fn fetch_via_sky_translate(url: &str) -> Option<String> {
     } else {
         Some(body)
     }
+}
+
+/// The Google Translate proxy address for a (recovery-sanitized)
+/// Sky News URL: the path only, plus the translate parameters.
+fn sky_translate_proxy_url(target: &str) -> Option<String> {
+    let after_host = &target[target.find("news.sky.com")? + "news.sky.com".len()..];
+    let path = after_host.split(['?', '#']).next().unwrap_or("");
+    let path = if path.is_empty() { "/" } else { path };
+    Some(format!(
+        "https://news-sky-com.translate.goog{path}?_x_tr_sl=auto&_x_tr_tl=en&_x_tr_hl=en"
+    ))
 }
 
 // ---------------------------------------------------------------------------
@@ -4902,6 +5093,7 @@ fn process_fetched_page(
     encoding_override: &str,
     keep_alt: bool,
     cookie_header: &str,
+    deadline: Instant,
 ) -> Result<ExtractOutcome, ExtractOutcome> {
     let expanded = expand_sky_flourish_tables(html, url);
     let outcome = extract_article_opts(&expanded, url, feed_text, keep_alt);
@@ -4923,6 +5115,9 @@ fn process_fetched_page(
             break;
         };
         if !visited.insert(next.clone()) {
+            break;
+        }
+        if Instant::now() >= deadline {
             break;
         }
         let Ok((bytes, ct)) = fetch_page_bytes(&next, cookie_header) else {
@@ -4998,6 +5193,13 @@ pub fn fetch_full_text_opts(
     keep_alt: bool,
 ) -> (ExtractOutcome, Option<String>) {
     let url = url.trim();
+    // One deadline for the whole recovery (issue #63): the direct
+    // fetch, pagination and every fallback stage below share it,
+    // so a chain of slow sources cannot stretch one article's
+    // recovery without bound. Each request keeps its own finite
+    // agent timeout; stages already in flight finish, later
+    // stages never start.
+    let deadline = Instant::now() + Duration::from_secs(90);
     if EMPTY_EXTRACTIONS
         .get_or_init(|| Mutex::new(EmptyExtractions::default()))
         .lock()
@@ -5177,6 +5379,7 @@ pub fn fetch_full_text_opts(
                     encoding_override,
                     keep_alt,
                     cookie_header,
+                    deadline,
                 ) {
                     Ok(win) => return (win, first_html),
                     Err(outcome) => {
@@ -5213,7 +5416,7 @@ pub fn fetch_full_text_opts(
     // cookie fetches the page outright, beating the whole
     // chain below.
     let mut dropped_stale_clearance = false;
-    if gate_seen {
+    if gate_seen && Instant::now() < deadline {
         if let Some(body) = clearance_recovery_body(url) {
             first_html = Some(body.clone());
             // The recovered body IS the fetch result
@@ -5228,6 +5431,7 @@ pub fn fetch_full_text_opts(
                     encoding_override,
                     keep_alt,
                     cookie_header,
+                    deadline,
                 ) {
                     Ok(win) => win,
                     Err(outcome) => outcome,
@@ -5243,7 +5447,9 @@ pub fn fetch_full_text_opts(
         }
     }
     // Sky via Google Translate (host-gated inside the fn).
-    if let Some(html) = fetch_via_sky_translate(url) {
+    if Instant::now() < deadline
+        && let Some(html) = fetch_via_sky_translate(url)
+    {
         let outcome = extract_article_opts(&html, url, feed_text, keep_alt);
         if matches!(outcome, ExtractOutcome::Article { .. }) {
             return (relabel(outcome, "sky"), first_html);
@@ -5254,7 +5460,8 @@ pub fn fetch_full_text_opts(
     // direct fetch, unless stale clearance was just
     // dropped (Python's rule). The transport is
     // crate::impersonate (B16, landed).
-    if (site_impersonation_target(url).is_empty() || dropped_stale_clearance)
+    if Instant::now() < deadline
+        && (site_impersonation_target(url).is_empty() || dropped_stale_clearance)
         && let Some(html) = fetch_via_impersonation(url, cookie_header)
         && let Ok(win) = process_fetched_page(
             &html,
@@ -5263,12 +5470,14 @@ pub fn fetch_full_text_opts(
             encoding_override,
             keep_alt,
             cookie_header,
+            deadline,
         )
     {
         return (win, first_html);
     }
     // Jina as text, only when a gate was seen.
     if gate_seen
+        && Instant::now() < deadline
         && let Some(text) = fetch_via_jina_text(url)
         && text.chars().count() >= 200
     {
@@ -5281,8 +5490,10 @@ pub fn fetch_full_text_opts(
             first_html,
         );
     }
-    // Smry (always tried).
-    if let Some((title, text)) = fetch_via_smry(url) {
+    // Smry (tried within the shared deadline).
+    if Instant::now() < deadline
+        && let Some((title, text)) = fetch_via_smry(url)
+    {
         return (
             ExtractOutcome::Article {
                 title,
@@ -5292,8 +5503,10 @@ pub fn fetch_full_text_opts(
             first_html,
         );
     }
-    // Wayback (always tried).
-    if let Some(html) = fetch_via_wayback(url, cookie_header) {
+    // Wayback (tried within the shared deadline).
+    if Instant::now() < deadline
+        && let Some(html) = fetch_via_wayback(url)
+    {
         let outcome = extract_article_opts(&html, url, feed_text, keep_alt);
         if matches!(outcome, ExtractOutcome::Article { .. }) {
             return (relabel(outcome, "wayback"), first_html);
@@ -5304,6 +5517,7 @@ pub fn fetch_full_text_opts(
     // clearance (a session the browser itself won would
     // have been tried by the clearance stages already).
     if gate_seen
+        && Instant::now() < deadline
         && !has_stored_clearance(url)
         && let Some(html) = fetch_via_browser(url)
     {
@@ -5315,6 +5529,7 @@ pub fn fetch_full_text_opts(
                 encoding_override,
                 keep_alt,
                 cookie_header,
+                deadline,
             ) {
                 Ok(win) => relabel(win, "browser"),
                 Err(outcome) => outcome,
@@ -5648,5 +5863,42 @@ mod parity_recovery_tests {
         let kept = "Story text.\n\nThe last line is a full sentence: kept.";
         assert_eq!(drop_trailing_orphan_label(kept), kept);
         assert_eq!(drop_trailing_orphan_label("Links:"), "Links:");
+    }
+
+    #[test]
+    fn large_padded_challenge_page_is_still_gated() {
+        // Issue #63: scripts padding a challenge past 60,000
+        // bytes must not acquit it; a real story carrying the
+        // same WAF machinery must not be convicted by it.
+        let padding = format!("<script>{}</script>", "var x = 1; ".repeat(8_000));
+        let challenge = format!(
+            "<html><head>{padding}</head><body>\
+             <script>AwsWafIntegration.getToken();</script>\
+             <div id=\"challenge-container\">Please wait while we verify you are not a robot.</div>\
+             </body></html>"
+        );
+        assert!(challenge.len() > 60_000);
+        assert!(looks_gated(&challenge));
+        let story = "<p>The council voted on Tuesday to rebuild the harbour \
+                     wall after the winter storms, and work begins in the spring.</p>"
+            .repeat(40);
+        let article = format!(
+            "<html><head>{padding}<script>AwsWafIntegration.getToken();</script></head>\
+             <body><article>{story}</article></body></html>"
+        );
+        assert!(article.len() > 60_000);
+        assert!(!looks_gated(&article));
+        // The JS-token form alone gates a small page.
+        assert!(looks_gated(
+            "<script>AwsWafIntegration.getToken();</script><p>Checking</p>"
+        ));
+        // But WAF machinery alone never convicts a real story,
+        // however small the page (the SDK ships on articles too).
+        let small_article = format!(
+            "<html><head><script>AwsWafIntegration.getToken();</script></head>\
+             <body><article>{story}</article></body></html>"
+        );
+        assert!(small_article.len() < 60_000);
+        assert!(!looks_gated(&small_article));
     }
 }

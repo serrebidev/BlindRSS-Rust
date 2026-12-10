@@ -1134,6 +1134,12 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
         "Rich full-text view: show links, embedded videos, and tweets in a web view (instead of plain text). Falls back to plain text if unavailable.",
         cfg.get_bool("full_text_rich_view", false),
     );
+    let third_party_recovery_cb = add_check(
+        &feeds.win,
+        &feeds.sizer,
+        "Allow third-party full-text recovery services (Jina reader, Smry, Wayback Machine) to fetch public article pages when extraction fails. Sends only the article address, without credentials, signed or tracking parameters, to those services.",
+        cfg.get_bool("full_text_third_party_recovery", true),
+    );
 
     // ---- YouTube page (Python's order) ----
     add_note(
@@ -2780,6 +2786,10 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
             cfg.set_path(
                 "full_text_rich_view",
                 serde_json::json!(rich_view_cb.is_checked()),
+            );
+            cfg.set_path(
+                "full_text_third_party_recovery",
+                serde_json::json!(third_party_recovery_cb.is_checked()),
             );
             let open_method = match open_method_choice.get_selection() {
                 Some(1) => "custom",
