@@ -51,3 +51,9 @@ ring = "0.17"
 # via ring only).
 aes-gcm = "0.10"
 chacha20poly1305 = "0.10"
+# System-trust integration test (#5): a private CA and TLS
+# server made at test time, the same rcgen/rustls/sha1 the
+# workspace already locks.
+rcgen = "0.13"
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+sha1 = "0.10"
