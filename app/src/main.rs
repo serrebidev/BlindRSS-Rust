@@ -15226,8 +15226,9 @@ mod ui_parity_tests {
         let main = std::fs::read_to_string(src_dir.join("main.rs")).unwrap();
         let impl_src = main.split("#[cfg(test)]").next().unwrap();
         assert!(impl_src.contains("tray_tooltip"), "tray text never updated");
-        assert!(
-            impl_src.contains("\"tools.announce_unread\" => M_ANNOUNCE_UNREAD"),
+        assert_eq!(
+            shortcut_menu_id("tools.announce_unread"),
+            Some(M_ANNOUNCE_UNREAD),
             "the Announce Unread command is not routed"
         );
         assert!(
