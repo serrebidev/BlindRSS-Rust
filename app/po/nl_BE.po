@@ -7488,3 +7488,867 @@ msgstr "Titel: één regel over wat er misging of wat je zou willen"
 
 msgid "Describe what you did, what happened, and what you expected.\nYour browser then opens GitHub with this filled in. Sign in and press Create."
 msgstr "Beschrijf wat je deed, wat er gebeurde en wat je verwachtte.\nDaarna opent je browser GitHub met dit al ingevuld. Meld je aan en druk op ‘Create’."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Always Show Image Alt Text"
+msgstr "&Altijd alternatieve tekst voor afbeeldingen tonen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Back Up Data..."
+msgstr "&Back-up van gegevens..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Cast..."
+msgstr "&Casten..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Copy Text"
+msgstr "&Tekst kopiëren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&HTML View"
+msgstr "&HTML-weergave"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Never Show Image Alt Text"
+msgstr "&Nooit alternatieve tekst voor afbeeldingen tonen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Open Article..."
+msgstr "Artikel &openen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Play Media"
+msgstr "&Media afspelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Restore Data..."
+msgstr "&Gegevens herstellen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Translate Article"
+msgstr "&Artikel vertalen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&User Guide"
+msgstr "&Gebruikershandleiding"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Account changed; refresh to sync its feeds"
+msgstr "Account gewijzigd; vernieuw om feeds te synchroniseren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Add BlindRSS shortcuts to the desktop, Start menu or taskbar"
+msgstr "BlindRSS-snelkoppelingen toevoegen aan bureaublad, Startmenu of taakbalk"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added to play queue"
+msgstr "Toegevoegd aan afspeelwachtrij"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {count} article(s) to the play queue"
+msgstr "{count} artikel(en) toegevoegd aan afspeelwachtrij"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {title}"
+msgstr "{title} toegevoegd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {target}..."
+msgstr "{target} toevoegen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {url}..."
+msgstr "{url} toevoegen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adjust the equalizer"
+msgstr "Equalizer aanpassen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "AirPlay cast stopping"
+msgstr "AirPlay-cast stoppen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce &Unread Count"
+msgstr "&Aantal ongelezen aankondigen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce how many articles and podcasts are unread"
+msgstr "Het aantal ongelezen artikelen en podcasts aankondigen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce the version"
+msgstr "Versie aankondigen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article already has media"
+msgstr "Dit artikel heeft al media"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link"
+msgstr "Dit artikel heeft geen koppeling"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link to scan"
+msgstr "Dit artikel heeft geen koppeling om te scannen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no media or link"
+msgstr "Dit artikel heeft geen media of koppeling"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article is already in the target language"
+msgstr "Dit artikel is al in de doeltaal"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article loaded"
+msgstr "Artikel geladen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article retention is unlimited — nothing to prune"
+msgstr "Artikelbewaring is onbeperkt — niets om op te ruimen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article status"
+msgstr "Artikelstatus"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article translated"
+msgstr "Artikel vertaald"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Audio detected and added"
+msgstr "Audio gedetecteerd en toegevoegd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Automatic refresh paused"
+msgstr "Automatisch vernieuwen gepauzeerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Backing up data..."
+msgstr "Gegevensback-up maken..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Cast: {e}"
+msgstr "Casten: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category could not be moved (name taken at the destination)"
+msgstr "Categorie kon niet worden verplaatst (naam is al in gebruik op de bestemming)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category not deleted (missing, or a name collision blocks it)"
+msgstr "Categorie niet verwijderd (ontbreekt of een naamconflict blokkeert hem)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category updated"
+msgstr "Categorie bijgewerkt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {full} created"
+msgstr "Categorie {full} gemaakt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} and its {n} feed(s) deleted"
+msgstr "Categorie {path} en zijn {n} feed(s) verwijderd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} deleted"
+msgstr "Categorie {path} verwijderd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Check Forgejo for a newer release"
+msgstr "Controleren op een nieuwere versie op Forgejo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close &Window"
+msgstr "&Venster sluiten"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close this article window"
+msgstr "Dit artikelvenster sluiten"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copied"
+msgstr "Gekopieerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy failed"
+msgstr "Kopiëren mislukt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy the whole article to the clipboard"
+msgstr "Het hele artikel naar het klembord kopiëren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy this article's address to the clipboard"
+msgstr "Het adres van dit artikel naar het klembord kopiëren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not add {url}: {e}"
+msgstr "{url} kon niet worden toegevoegd: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open account cache: {e}"
+msgstr "Accountcache kon niet worden geopend: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open database: {e}"
+msgstr "Database kon niet worden geopend: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not save reader mode: {e}"
+msgstr "Leesmodus kon niet worden opgeslagen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not write file: {e}"
+msgstr "Bestand kon niet worden geschreven: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "De&leted Articles..."
+msgstr "Verwijderde artikelen(&D)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete category: {e}"
+msgstr "Categorie verwijderen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete {count} Articles"
+msgstr "{count} artikelen verwijderen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Audio: no audio found"
+msgstr "Audio detecteren: geen audio gevonden"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Feeds on Page: {message}"
+msgstr "Feeds op pagina detecteren: {message}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detecting feeds on {url}..."
+msgstr "Feeds detecteren op {url}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Download: {e}"
+msgstr "Downloaden: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}"
+msgstr "{path} gedownload"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}; could not remember file: {e}"
+msgstr "{path} gedownload; bestand kon niet worden onthouden: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloading..."
+msgstr "Downloaden..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloads are disabled — enable them in Settings"
+msgstr "Downloads zijn uitgeschakeld — schakel ze in via Instellingen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Export failed: {e}"
+msgstr "Exporteren mislukt: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported to {path}"
+msgstr "Geëxporteerd naar {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported {path} to {file}"
+msgstr "{path} geëxporteerd naar {file}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Favorite"
+msgstr "Favoriet"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fee&ds"
+msgstr "F&eeds"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed Properties..."
+msgstr "Feedeigenschappen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed URL copied"
+msgstr "Feed-URL gekopieerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed category set"
+msgstr "Feedcategorie ingesteld"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed title reset"
+msgstr "Feedtitel opnieuw ingesteld"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed updated"
+msgstr "Feed bijgewerkt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds and categories"
+msgstr "Feeds en categorieën"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds whose latest refresh failed"
+msgstr "Feeds waarvan de laatste verversing is mislukt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch and read a web article by URL"
+msgstr "Een webartikel op URL ophalen en lezen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch this page again"
+msgstr "Deze pagina opnieuw ophalen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetching full text..."
+msgstr "Volledige tekst ophalen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Find feeds on a web page"
+msgstr "Feeds zoeken op een webpagina"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Finding playable media..."
+msgstr "Afspeelbare media zoeken..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Found: {line}"
+msgstr "Gevonden: {line}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text (YouTube)"
+msgstr "Volledige tekst (YouTube)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source})"
+msgstr "Volledige tekst ({source})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source}, cached)"
+msgstr "Volledige tekst ({source}, in cache)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text fetched (rich view)"
+msgstr "Volledige tekst opgehaald (rijke weergave)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: nothing extracted"
+msgstr "Volledige tekst niet beschikbaar: niets uitgehaald"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: {reason}"
+msgstr "Volledige tekst niet beschikbaar: {reason}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text: {e}"
+msgstr "Volledige tekst: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go back to the beginning of the current file"
+msgstr "Naar het begin van het huidige bestand gaan"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go to Beginning (Ctrl+Home)"
+msgstr "Naar begin gaan (Ctrl+Home)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML article loaded"
+msgstr "HTML-artikel geladen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML reader is unavailable on this system"
+msgstr "De HTML-lezer is niet beschikbaar op dit systeem"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: always for this feed"
+msgstr "Alt. tekst afbeeldingen: altijd voor deze feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: never for this feed"
+msgstr "Alt. tekst afbeeldingen: nooit voor deze feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: using the global setting for this feed"
+msgstr "Alt. tekst afbeeldingen: globale instelling voor deze feed gebruiken"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image link copied"
+msgstr "Afbeeldingskoppeling gekopieerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Import subscriptions from a Takeout ZIP"
+msgstr "Abonnementen importeren uit een Takeout-ZIP"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing OPML..."
+msgstr "OPML importeren..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing YouTube Takeout..."
+msgstr "YouTube Takeout importeren..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Installing missing tools: {tools}..."
+msgstr "Ontbrekende tools installeren: {tools}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Line {line} of {total}"
+msgstr "Regel {line} van {total}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loaded {path}"
+msgstr "{path} geladen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading article..."
+msgstr "Artikel laden..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading queue entry..."
+msgstr "Wachtrij-item laden..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Looking for cast devices..."
+msgstr "Castapparaten zoeken..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Mark every shown article read"
+msgstr "Alle getoonde items als gelezen markeren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} article(s) {state}"
+msgstr "{count} artikel(en) gemarkeerd als {state}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} articles read"
+msgstr "{count} artikelen gemarkeerd als gelezen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marking all read..."
+msgstr "Alles als gelezen markeren..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "New category: {e}"
+msgstr "Nieuwe categorie: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No AirPlay cast is running"
+msgstr "Er draait geen AirPlay-cast"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No article selected"
+msgstr "Geen artikel geselecteerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No audio found"
+msgstr "Geen audio gevonden"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No category is selected. Select a category in the tree first."
+msgstr "Geen categorie geselecteerd. Selecteer eerst een categorie in de boom."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No change history for this article"
+msgstr "Dit artikel heeft geen wijzigingsgeschiedenis"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No database"
+msgstr "Geen database"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No deleted articles"
+msgstr "Geen verwijderde artikelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed is selected. Select a feed in the tree first."
+msgstr "Geen feed geselecteerd. Selecteer eerst een feed in de boom."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed selected"
+msgstr "Geen feed geselecteerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feeds in that category"
+msgstr "Geen feeds in die categorie"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No image in this article"
+msgstr "Geen afbeelding in dit artikel"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No next queue entry"
+msgstr "Geen volgend wachtrij-item"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No previous queue entry"
+msgstr "Geen vorig wachtrij-item"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No providers configured"
+msgstr "Geen providers geconfigureerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No selected article content to copy"
+msgstr "Geen geselecteerde artikelinhoud om te kopiëren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Nothing to translate"
+msgstr "Niets om te vertalen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications off for this feed"
+msgstr "Meldingen uit voor deze feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications on for this feed"
+msgstr "Meldingen aan voor deze feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open in Article &Window"
+msgstr "Openen in artikel&venster"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open the BlindRSS user guide"
+msgstr "De BlindRSS-gebruikershandleiding openen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open this address in your web browser"
+msgstr "Dit adres openen in je webbrowser"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open {label}"
+msgstr "{label} openen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play a media URL in the player"
+msgstr "Een media-URL afspelen in de speler"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the next queue entry"
+msgstr "Volgende in wachtrij afspelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the previous queue entry"
+msgstr "Vorige in wachtrij afspelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play: {e}"
+msgstr "Afspelen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Podcast &Archive..."
+msgstr "Podcast&archief..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} article(s); delete failed: {e}"
+msgstr "{done} artikel(en) verwerkt; verwijderen mislukt: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} selected article(s)"
+msgstr "{done} geselecteerde artikel(en) verwerkt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Provider: {e}"
+msgstr "Aanbieder: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Prune: {e}"
+msgstr "Opschonen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Pruned {n} old article(s)"
+msgstr "{n} oude artikel(en) opgeschoond"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Re&load"
+msgstr "Op&nieuw laden"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read &Full Text"
+msgstr "Le&es volledige tekst"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read the release history for every version"
+msgstr "De versiegeschiedenis van elke versie lezen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read: {title}"
+msgstr "Gelezen: {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reading YouTube Takeout..."
+msgstr "YouTube Takeout lezen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recommendations"
+msgstr "Aanbevelingen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recover old podcast episodes from the Wayback Machine"
+msgstr "Oude podcastafleveringen herstellen uit de Wayback Machine"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh &Feeds"
+msgstr "&Feeds vernieuwen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh complete: {batch_total} new articles"
+msgstr "Vernieuwen voltooid: {batch_total} nieuwe artikelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refreshing category: {path}..."
+msgstr "Categorie vernieuwen: {path}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Remove the selected category (feeds move up)"
+msgstr "Geselecteerde categorie verwijderen (feeds schuiven omhoog)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed from play queue"
+msgstr "Verwijderd uit afspeelwachtrij"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {count} article(s) from the play queue"
+msgstr "{count} artikel(en) verwijderd uit afspeelwachtrij"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {title}"
+msgstr "{title} verwijderd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescan Archive"
+msgstr "Archief opnieuw scannen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescanning archive..."
+msgstr "Archief opnieuw scannen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reset title: {e}"
+msgstr "Titel opnieuw instellen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore from a backup ZIP"
+msgstr "Herstellen uit een back-up-ZIP"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore staged — restart BlindRSS to apply it"
+msgstr "Herstel klaar — start BlindRSS opnieuw om toe te passen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore: {e}"
+msgstr "Herstellen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich HTML retrieved from cache"
+msgstr "Rijke HTML uit cache opgehaald"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich full text unavailable; showing feed content"
+msgstr "Rijke volledige tekst niet beschikbaar; feedinhoud wordt getoond"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rules that act on new articles"
+msgstr "Regels die op nieuwe artikelen werken"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Save a backup ZIP"
+msgstr "Een back-up-ZIP opslaan"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Saved searches across all articles"
+msgstr "Opgeslagen zoekopdrachten over alle artikelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Scanning for audio..."
+msgstr "Audio scannen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search for a podcast or RSS feed to subscribe to"
+msgstr "Een podcast of RSS-feed zoeken om je op te abonneren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search videos across sites with yt-dlp"
+msgstr "Video's zoeken op sites met yt-dlp"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select a smart folder in the tree first"
+msgstr "Selecteer eerst een slimme map in de boom"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select an article first"
+msgstr "Selecteer eerst een artikel"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Set Feed Category..."
+msgstr "Feedcategorie instellen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show in &HTML view"
+msgstr "In &HTML-weergave tonen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show the page as formatted HTML instead of plain text"
+msgstr "De pagina tonen als opgemaakte HTML in plaats van platte tekst"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sign in to a YouTube account"
+msgstr "Aanmelden bij een YouTube-account"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder created"
+msgstr "Slimme map gemaakt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder deleted"
+msgstr "Slimme map verwijderd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder updated"
+msgstr "Slimme map bijgewerkt"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort ascending"
+msgstr "Oplopend sorteren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort descending"
+msgstr "Aflopend sorteren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop &AirPlay Cast"
+msgstr "AirPlay-cast s&topen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop refreshing"
+msgstr "Vernieuwen stoppen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sync Providers"
+msgstr "Providers synchroniseren"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing provider..."
+msgstr "Provider synchroniseren..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing {started} provider(s)..."
+msgstr "{started} provider(s) synchroniseren..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That does not look like a media URL"
+msgstr "Dat lijkt geen media-URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That feed is already subscribed"
+msgstr "Die feed is al geabonneerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That hotkey combination is not usable; keeping the current one"
+msgstr "Die toetsencombinatie is niet bruikbaar; de huidige blijft behouden"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That result has no subscription target"
+msgstr "Dat resultaat heeft geen abonnementsdoel"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "This page could not be read."
+msgstr "Deze pagina kon niet worden gelezen."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translate: {e}"
+msgstr "Vertalen: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translating..."
+msgstr "Vertalen..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translation is disabled — enable it in Settings"
+msgstr "Vertaling is uitgeschakeld — schakel hem in via Instellingen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Uncategorized ({count})"
+msgstr "Zonder categorie ({count})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Use &Default Setting"
+msgstr "Standaardinstelling &gebruiken"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View &Changelog"
+msgstr "&Wijzigingslog weergeven"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit keyboard shortcuts"
+msgstr "Sneltoetsen weergeven en bewerken"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit the play queue"
+msgstr "Afspeelwachtrij weergeven en bewerken"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube &Account..."
+msgstr "&YouTube-account..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube Takeout import complete."
+msgstr "YouTube Takeout importeren voltooid."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg and ffprobe installed: {path}"
+msgstr "ffmpeg en ffprobe geïnstalleerd: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg install: {e}"
+msgstr "ffmpeg installeren: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg installed"
+msgstr "ffmpeg geïnstalleerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "read"
+msgstr "gelezen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "unread"
+msgstr "ongelezen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed"
+msgstr "yt-dlp geïnstalleerd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed: {path}"
+msgstr "yt-dlp geïnstalleerd: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{label}: no player is open"
+msgstr "{label}: geen speler is geopend"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {e}"
+msgstr "{name}: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {feeds} feeds, {new} new articles"
+msgstr "{name}: {feeds} feeds, {new} nieuwe artikelen"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{n} matches"
+msgstr "{n} overeenkomsten"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: archive rescan added {new}"
+msgstr "{title}: archief opnieuw scannen heeft {new} toegevoegd"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: {e}"
+msgstr "{title}: {e}"

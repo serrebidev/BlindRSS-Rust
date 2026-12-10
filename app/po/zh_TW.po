@@ -7315,3 +7315,867 @@ msgstr "標題：用一行說明哪裡出了問題或你希望怎樣"
 
 msgid "Describe what you did, what happened, and what you expected.\nYour browser then opens GitHub with this filled in. Sign in and press Create."
 msgstr "請描述你做了什麼、發生了什麼，以及你預期的結果。\n接著瀏覽器會開啟已填好這些內容的 GitHub 頁面。登入後按「Create」。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Always Show Image Alt Text"
+msgstr "始終顯示圖片替代文本(&A)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Back Up Data..."
+msgstr "備份資料(&B)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Cast..."
+msgstr "投送(&C)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Copy Text"
+msgstr "复制文本(&C)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&HTML View"
+msgstr "HTML 視圖(&H)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Never Show Image Alt Text"
+msgstr "从不顯示圖片替代文本(&N)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Open Article..."
+msgstr "打開文章(&O)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Play Media"
+msgstr "播放媒體(&M)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Restore Data..."
+msgstr "還原資料(&E)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Translate Article"
+msgstr "翻譯文章(&T)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&User Guide"
+msgstr "用戶指南(&G)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Account changed; refresh to sync its feeds"
+msgstr "帐戶已更改；刷新以同步訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Add BlindRSS shortcuts to the desktop, Start menu or taskbar"
+msgstr "將 BlindRSS 快捷方式添加到桌面、開始功能表或工作列"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added to play queue"
+msgstr "已添加到播放佇列"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {count} article(s) to the play queue"
+msgstr "已將 {count} 篇文章添加到播放佇列"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {title}"
+msgstr "已添加 {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {target}..."
+msgstr "正在添加 {target}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {url}..."
+msgstr "正在添加 {url}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adjust the equalizer"
+msgstr "調整均衡器"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "AirPlay cast stopping"
+msgstr "正在停止 AirPlay 投送"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce &Unread Count"
+msgstr "播报未讀计数(&N)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce how many articles and podcasts are unread"
+msgstr "播报未讀文章和播客的数量"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce the version"
+msgstr "播报版本"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article already has media"
+msgstr "該文章已有媒體"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link"
+msgstr "該文章没有連結"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link to scan"
+msgstr "該文章没有可掃描的連結"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no media or link"
+msgstr "該文章没有媒體或連結"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article is already in the target language"
+msgstr "該文章已是目標語言"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article loaded"
+msgstr "文章已載入"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article retention is unlimited — nothing to prune"
+msgstr "文章保留期無限制 — 無需清理"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article status"
+msgstr "文章状态"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article translated"
+msgstr "文章已翻譯"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Audio detected and added"
+msgstr "已偵測并添加音訊"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Automatic refresh paused"
+msgstr "自动刷新已暂停"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Backing up data..."
+msgstr "正在備份資料..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Cast: {e}"
+msgstr "投送：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category could not be moved (name taken at the destination)"
+msgstr "無法移动分類（目標位置名称已被占用）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category not deleted (missing, or a name collision blocks it)"
+msgstr "分類未刪除（不存在或名称冲突）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category updated"
+msgstr "分類已更新"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {full} created"
+msgstr "已創建分類 {full}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} and its {n} feed(s) deleted"
+msgstr "已刪除分類 {path} 及其 {n} 個訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} deleted"
+msgstr "已刪除分類 {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Check Forgejo for a newer release"
+msgstr "在 Forgejo 上檢查更新的版本"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close &Window"
+msgstr "關閉窗口(&W)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close this article window"
+msgstr "關閉此文章窗口"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copied"
+msgstr "已复制"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy failed"
+msgstr "复制失败"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy the whole article to the clipboard"
+msgstr "將整篇文章复制到剪貼簿"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy this article's address to the clipboard"
+msgstr "將本文地址复制到剪貼簿"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not add {url}: {e}"
+msgstr "無法添加 {url}：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open account cache: {e}"
+msgstr "無法打開帐戶快取：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open database: {e}"
+msgstr "無法打開資料庫：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not save reader mode: {e}"
+msgstr "無法保存閱讀模式：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not write file: {e}"
+msgstr "無法寫入檔案：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "De&leted Articles..."
+msgstr "已刪除的文章(&D)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete category: {e}"
+msgstr "刪除分類：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete {count} Articles"
+msgstr "刪除 {count} 篇文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Audio: no audio found"
+msgstr "偵測音訊：未找到音訊"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Feeds on Page: {message}"
+msgstr "偵測頁面上的訂閱源：{message}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detecting feeds on {url}..."
+msgstr "正在偵測 {url} 上的訂閱源..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Download: {e}"
+msgstr "下載：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}"
+msgstr "已下載 {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}; could not remember file: {e}"
+msgstr "已下載 {path}；無法記住該檔案：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloading..."
+msgstr "正在下載..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloads are disabled — enable them in Settings"
+msgstr "下載已停用 — 請在設定中啟用"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Export failed: {e}"
+msgstr "匯出失败：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported to {path}"
+msgstr "已匯出到 {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported {path} to {file}"
+msgstr "已將 {path} 匯出到 {file}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Favorite"
+msgstr "收藏"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fee&ds"
+msgstr "訂閱源(&D)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed Properties..."
+msgstr "訂閱源属性..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed URL copied"
+msgstr "已复制訂閱源 URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed category set"
+msgstr "已設定訂閱源分類"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed title reset"
+msgstr "訂閱源標題已重置"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed updated"
+msgstr "訂閱源已更新"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds and categories"
+msgstr "訂閱源和分類"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds whose latest refresh failed"
+msgstr "最近一次刷新失败的訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch and read a web article by URL"
+msgstr "按 URL 获取并閱讀網頁文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch this page again"
+msgstr "重新获取此頁面"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetching full text..."
+msgstr "正在获取全文..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Find feeds on a web page"
+msgstr "尋找網頁上的訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Finding playable media..."
+msgstr "正在尋找可播放媒體..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Found: {line}"
+msgstr "已找到：{line}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text (YouTube)"
+msgstr "全文（YouTube）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source})"
+msgstr "全文（{source}）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source}, cached)"
+msgstr "全文（{source}，已快取）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text fetched (rich view)"
+msgstr "已获取全文（富視圖）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: nothing extracted"
+msgstr "全文不可用：未提取到内容"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: {reason}"
+msgstr "全文不可用：{reason}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text: {e}"
+msgstr "全文：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go back to the beginning of the current file"
+msgstr "轉到目前檔案開头"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go to Beginning (Ctrl+Home)"
+msgstr "轉到開头 (Ctrl+Home)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML article loaded"
+msgstr "HTML 文章已載入"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML reader is unavailable on this system"
+msgstr "此系統上 HTML 閱讀器不可用"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: always for this feed"
+msgstr "圖片替代文本：始終使用（对該訂閱源）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: never for this feed"
+msgstr "圖片替代文本：从不使用（对該訂閱源）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: using the global setting for this feed"
+msgstr "圖片替代文本：对該訂閱源使用全局設定"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image link copied"
+msgstr "已复制圖片連結"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Import subscriptions from a Takeout ZIP"
+msgstr "从 Takeout ZIP 匯入訂閱"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing OPML..."
+msgstr "正在匯入 OPML..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing YouTube Takeout..."
+msgstr "正在匯入 YouTube Takeout..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Installing missing tools: {tools}..."
+msgstr "正在安装缺失的工具：{tools}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Line {line} of {total}"
+msgstr "第 {total} 行中的第 {line} 行"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loaded {path}"
+msgstr "已載入 {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading article..."
+msgstr "正在載入文章..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading queue entry..."
+msgstr "正在載入佇列条目..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Looking for cast devices..."
+msgstr "正在尋找投送设備..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Mark every shown article read"
+msgstr "將所有顯示的項目標記為已讀"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} article(s) {state}"
+msgstr "已將 {count} 篇文章標記為{state}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} articles read"
+msgstr "已將 {count} 篇文章標記為已讀"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marking all read..."
+msgstr "正在將全部標記為已讀..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "New category: {e}"
+msgstr "新分類：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No AirPlay cast is running"
+msgstr "没有正在运行的 AirPlay 投送"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No article selected"
+msgstr "未選擇文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No audio found"
+msgstr "未找到音訊"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No category is selected. Select a category in the tree first."
+msgstr "未選擇分類。請先在樹中選擇一個分類。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No change history for this article"
+msgstr "本文没有更改歷史"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No database"
+msgstr "没有資料庫"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No deleted articles"
+msgstr "没有已刪除的文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed is selected. Select a feed in the tree first."
+msgstr "未選擇訂閱源。請先在樹中選擇一個訂閱源。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed selected"
+msgstr "未選擇訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feeds in that category"
+msgstr "該分類中没有訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No image in this article"
+msgstr "本文没有圖片"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No next queue entry"
+msgstr "佇列中没有下一項"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No previous queue entry"
+msgstr "佇列中没有上一項"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No providers configured"
+msgstr "未配置提供商"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No selected article content to copy"
+msgstr "没有可复制的所選文章内容"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Nothing to translate"
+msgstr "没有可翻譯的内容"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications off for this feed"
+msgstr "該訂閱源的通知已關閉"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications on for this feed"
+msgstr "該訂閱源的通知已開啟"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open in Article &Window"
+msgstr "在文章窗口中打開(&W)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open the BlindRSS user guide"
+msgstr "打開 BlindRSS 用戶指南"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open this address in your web browser"
+msgstr "在網頁瀏覽器中打開此地址"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open {label}"
+msgstr "打開 {label}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play a media URL in the player"
+msgstr "在播放器中播放媒體 URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the next queue entry"
+msgstr "播放佇列下一項"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the previous queue entry"
+msgstr "播放佇列上一項"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play: {e}"
+msgstr "播放：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Podcast &Archive..."
+msgstr "播客归檔(&A)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} article(s); delete failed: {e}"
+msgstr "已处理 {done} 篇文章；刪除失败：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} selected article(s)"
+msgstr "已处理 {done} 篇所選文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Provider: {e}"
+msgstr "提供商：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Prune: {e}"
+msgstr "清理：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Pruned {n} old article(s)"
+msgstr "已清理 {n} 篇旧文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Re&load"
+msgstr "重新載入(&R)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read &Full Text"
+msgstr "閱讀全文(&F)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read the release history for every version"
+msgstr "閱讀每個版本的發布歷史"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read: {title}"
+msgstr "已讀：{title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reading YouTube Takeout..."
+msgstr "正在讀取 YouTube Takeout..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recommendations"
+msgstr "推荐"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recover old podcast episodes from the Wayback Machine"
+msgstr "从 Wayback Machine 還原旧播客节目"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh &Feeds"
+msgstr "刷新訂閱源(&F)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh complete: {batch_total} new articles"
+msgstr "刷新完成：{batch_total} 篇新文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refreshing category: {path}..."
+msgstr "正在刷新分類：{path}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Remove the selected category (feeds move up)"
+msgstr "刪除所選分類（訂閱源上移）"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed from play queue"
+msgstr "已从播放佇列移除"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {count} article(s) from the play queue"
+msgstr "已从播放佇列移除 {count} 篇文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {title}"
+msgstr "已移除 {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescan Archive"
+msgstr "重新掃描归檔"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescanning archive..."
+msgstr "正在重新掃描归檔..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reset title: {e}"
+msgstr "重置標題：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore from a backup ZIP"
+msgstr "从備份 ZIP 還原"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore staged — restart BlindRSS to apply it"
+msgstr "已准備還原 — 重啟 BlindRSS 以應用"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore: {e}"
+msgstr "還原：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich HTML retrieved from cache"
+msgstr "已从快取获取富 HTML"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich full text unavailable; showing feed content"
+msgstr "富全文不可用；顯示訂閱源内容"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rules that act on new articles"
+msgstr "作用于新文章的規則"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Save a backup ZIP"
+msgstr "保存備份 ZIP"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Saved searches across all articles"
+msgstr "所有文章的已保存搜尋"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Scanning for audio..."
+msgstr "正在掃描音訊..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search for a podcast or RSS feed to subscribe to"
+msgstr "尋找要訂閱的播客或 RSS 訂閱源"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search videos across sites with yt-dlp"
+msgstr "使用 yt-dlp 跨站點搜尋影片"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select a smart folder in the tree first"
+msgstr "請先在樹中選擇智慧型資料夾"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select an article first"
+msgstr "請先選擇一篇文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Set Feed Category..."
+msgstr "設定訂閱源分類..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show in &HTML view"
+msgstr "在 HTML 視圖中顯示(&S)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show the page as formatted HTML instead of plain text"
+msgstr "以格式化 HTML 而非纯文本顯示頁面"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sign in to a YouTube account"
+msgstr "登錄 YouTube 帐戶"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder created"
+msgstr "智慧型資料夾已創建"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder deleted"
+msgstr "智慧型資料夾已刪除"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder updated"
+msgstr "智慧型資料夾已更新"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort ascending"
+msgstr "升序排序"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort descending"
+msgstr "降序排序"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop &AirPlay Cast"
+msgstr "停止 AirPlay 投送(&S)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop refreshing"
+msgstr "停止刷新"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sync Providers"
+msgstr "同步提供商"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing provider..."
+msgstr "正在同步提供商..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing {started} provider(s)..."
+msgstr "正在同步 {started} 個提供商..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That does not look like a media URL"
+msgstr "這不像是媒體 URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That feed is already subscribed"
+msgstr "該訂閱源已訂閱"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That hotkey combination is not usable; keeping the current one"
+msgstr "該快捷鍵組合不可用；保留目前設定"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That result has no subscription target"
+msgstr "該結果没有訂閱目標"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "This page could not be read."
+msgstr "無法讀取此頁面。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translate: {e}"
+msgstr "翻譯：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translating..."
+msgstr "正在翻譯..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translation is disabled — enable it in Settings"
+msgstr "翻譯已停用 — 請在設定中啟用"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Uncategorized ({count})"
+msgstr "未分類 ({count})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Use &Default Setting"
+msgstr "使用預設設定(&D)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View &Changelog"
+msgstr "查看更改日志(&C)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit keyboard shortcuts"
+msgstr "查看和編輯鍵盤快捷鍵"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit the play queue"
+msgstr "查看和編輯播放佇列"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube &Account..."
+msgstr "YouTube 帐戶(&Y)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube Takeout import complete."
+msgstr "YouTube Takeout 匯入完成。"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg and ffprobe installed: {path}"
+msgstr "ffmpeg 和 ffprobe 已安装：{path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg install: {e}"
+msgstr "安装 ffmpeg：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg installed"
+msgstr "ffmpeg 已安装"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "read"
+msgstr "已讀"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "unread"
+msgstr "未讀"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed"
+msgstr "yt-dlp 已安装"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed: {path}"
+msgstr "yt-dlp 已安装：{path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{label}: no player is open"
+msgstr "{label}：没有播放器打開"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {e}"
+msgstr "{name}：{e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {feeds} feeds, {new} new articles"
+msgstr "{name}：{feeds} 個訂閱源，{new} 篇新文章"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{n} matches"
+msgstr "{n} 個匹配"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: archive rescan added {new}"
+msgstr "{title}：归檔重掃新增了 {new}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: {e}"
+msgstr "{title}：{e}"

@@ -8553,3 +8553,779 @@ msgstr "Заголовок: одна строка о том, что пошло �
 
 msgid "Describe what you did, what happened, and what you expected.\nYour browser then opens GitHub with this filled in. Sign in and press Create."
 msgstr "Опишите, что вы делали, что произошло и чего вы ожидали.\nЗатем браузер откроет GitHub с уже заполненными полями. Войдите и нажмите «Create»."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Always Show Image Alt Text"
+msgstr "&Всегда показывать альтернативный текст изображений"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Cast..."
+msgstr "Отправить на &устройство..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Never Show Image Alt Text"
+msgstr "&Никогда не показывать альтернативный текст изображений"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Play Media"
+msgstr "&Воспроизвести медиа"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Translate Article"
+msgstr "Перевести &статью"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Account changed; refresh to sync its feeds"
+msgstr "Аккаунт изменён; обновите, чтобы синхронизировать каналы"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Add BlindRSS shortcuts to the desktop, Start menu or taskbar"
+msgstr "Добавление ярлыков BlindRSS на рабочий стол, в меню «Пуск» или на панель задач"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added to play queue"
+msgstr "Добавлено в очередь воспроизведения"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {count} article(s) to the play queue"
+msgstr "В очередь воспроизведения добавлено статей: {count}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {title}"
+msgstr "Добавлено: {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {target}..."
+msgstr "Добавление {target}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {url}..."
+msgstr "Добавление {url}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adjust the equalizer"
+msgstr "Настроить эквалайзер"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "AirPlay cast stopping"
+msgstr "Остановка передачи AirPlay"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce &Unread Count"
+msgstr "Объявить число &непрочитанных"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce how many articles and podcasts are unread"
+msgstr "Объявить, сколько статей и подкастов не прочитано"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce the version"
+msgstr "Объявить версию"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article already has media"
+msgstr "У статьи уже есть медиа"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link"
+msgstr "У статьи нет ссылки"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link to scan"
+msgstr "У статьи нет ссылки для сканирования"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no media or link"
+msgstr "У статьи нет ни медиа, ни ссылки"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article is already in the target language"
+msgstr "Статья уже на целевом языке"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article loaded"
+msgstr "Статья загружена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article retention is unlimited — nothing to prune"
+msgstr "Хранение статей не ограничено — очищать нечего"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article status"
+msgstr "Статус статьи"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article translated"
+msgstr "Статья переведена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Audio detected and added"
+msgstr "Аудио обнаружено и добавлено"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Automatic refresh paused"
+msgstr "Автоматическое обновление приостановлено"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Cast: {e}"
+msgstr "Передача: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category could not be moved (name taken at the destination)"
+msgstr "Не удалось переместить категорию (имя уже занято в месте назначения)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category not deleted (missing, or a name collision blocks it)"
+msgstr "Категория не удалена (отсутствует или блокирует конфликт имён)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category updated"
+msgstr "Категория обновлена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {full} created"
+msgstr "Создана категория {full}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} and its {n} feed(s) deleted"
+msgstr "Удалена категория {path} и её каналы: {n}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} deleted"
+msgstr "Удалена категория {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Check Forgejo for a newer release"
+msgstr "Проверить более новую версию на Forgejo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close &Window"
+msgstr "Закрыть &окно"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copied"
+msgstr "Скопировано"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy failed"
+msgstr "Не удалось скопировать"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not add {url}: {e}"
+msgstr "Не удалось добавить {url}: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open account cache: {e}"
+msgstr "Не удалось открыть кэш аккаунта: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open database: {e}"
+msgstr "Не удалось открыть базу данных: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not save reader mode: {e}"
+msgstr "Не удалось сохранить режим чтения: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not write file: {e}"
+msgstr "Не удалось записать файл: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "De&leted Articles..."
+msgstr "Уда&лённые статьи..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete category: {e}"
+msgstr "Удалить категорию: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete {count} Articles"
+msgstr "Удалить статей: {count}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Audio: no audio found"
+msgstr "Обнаружить аудио: аудио не найдено"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Feeds on Page: {message}"
+msgstr "Обнаружить каналы на странице: {message}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detecting feeds on {url}..."
+msgstr "Обнаружение каналов на {url}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Download: {e}"
+msgstr "Загрузка: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}"
+msgstr "Загружено: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}; could not remember file: {e}"
+msgstr "Загружено {path}; не удалось запомнить файл: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloading..."
+msgstr "Загрузка..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloads are disabled — enable them in Settings"
+msgstr "Загрузки отключены — включите их в Настройках"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Export failed: {e}"
+msgstr "Не удалось экспортировать: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported to {path}"
+msgstr "Экспортировано в {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported {path} to {file}"
+msgstr "Экспортировано {path} в {file}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Favorite"
+msgstr "Избранное"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed Properties..."
+msgstr "Свойства канала..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed URL copied"
+msgstr "URL канала скопирован"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed category set"
+msgstr "Категория канала задана"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed title reset"
+msgstr "Заголовок канала сброшен"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed updated"
+msgstr "Канал обновлён"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds and categories"
+msgstr "Каналы и категории"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds whose latest refresh failed"
+msgstr "Каналы, чьё последнее обновление завершилось ошибкой"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch and read a web article by URL"
+msgstr "Загрузить и прочитать веб-статью по URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetching full text..."
+msgstr "Загрузка полного текста..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Find feeds on a web page"
+msgstr "Найти каналы на веб-странице"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Finding playable media..."
+msgstr "Поиск воспроизводимого медиа..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Found: {line}"
+msgstr "Найдено: {line}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text (YouTube)"
+msgstr "Полный текст (YouTube)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source})"
+msgstr "Полный текст ({source})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source}, cached)"
+msgstr "Полный текст ({source}, из кэша)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text fetched (rich view)"
+msgstr "Полный текст загружен (расширенное представление)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: nothing extracted"
+msgstr "Полный текст недоступен: ничего не извлечено"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: {reason}"
+msgstr "Полный текст недоступен: {reason}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text: {e}"
+msgstr "Полный текст: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go back to the beginning of the current file"
+msgstr "Перейти к началу текущего файла"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go to Beginning (Ctrl+Home)"
+msgstr "Перейти к началу (Ctrl+Home)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML article loaded"
+msgstr "HTML-статья загружена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML reader is unavailable on this system"
+msgstr "HTML-читалка недоступна в этой системе"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: always for this feed"
+msgstr "Альтернативный текст изображений: всегда для этого канала"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: never for this feed"
+msgstr "Альтернативный текст изображений: никогда для этого канала"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: using the global setting for this feed"
+msgstr "Альтернативный текст изображений: использовать глобальную настройку для этого канала"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image link copied"
+msgstr "Ссылка на изображение скопирована"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Import subscriptions from a Takeout ZIP"
+msgstr "Импортировать подписки из ZIP Takeout"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing OPML..."
+msgstr "Импорт OPML..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing YouTube Takeout..."
+msgstr "Импорт YouTube Takeout..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Installing missing tools: {tools}..."
+msgstr "Установка отсутствующих инструментов: {tools}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loaded {path}"
+msgstr "Загружено {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading queue entry..."
+msgstr "Загрузка записи очереди..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Looking for cast devices..."
+msgstr "Поиск устройств передачи..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Mark every shown article read"
+msgstr "Отметить все показанные элементы как прочитанные"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} article(s) {state}"
+msgstr "Отмечено статей как {state}: {count}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} articles read"
+msgstr "Отмечено прочитанных статей: {count}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marking all read..."
+msgstr "Отметка всего как прочитанного..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "New category: {e}"
+msgstr "Новая категория: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No AirPlay cast is running"
+msgstr "Передача AirPlay не запущена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No article selected"
+msgstr "Статья не выбрана"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No audio found"
+msgstr "Аудио не найдено"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No category is selected. Select a category in the tree first."
+msgstr "Категория не выбрана. Сначала выберите категорию в дереве."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No change history for this article"
+msgstr "У этой статьи нет истории изменений"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No database"
+msgstr "Нет базы данных"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No deleted articles"
+msgstr "Нет удалённых статей"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed is selected. Select a feed in the tree first."
+msgstr "Канал не выбран. Сначала выберите канал в дереве."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed selected"
+msgstr "Канал не выбран"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feeds in that category"
+msgstr "В этой категории нет каналов"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No image in this article"
+msgstr "В этой статье нет изображений"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No next queue entry"
+msgstr "Следующей записи в очереди нет"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No previous queue entry"
+msgstr "Предыдущей записи в очереди нет"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No providers configured"
+msgstr "Провайдеры не настроены"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No selected article content to copy"
+msgstr "Нет выбранного содержимого статьи для копирования"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Nothing to translate"
+msgstr "Нечего переводить"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications off for this feed"
+msgstr "Уведомления для этого канала выключены"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications on for this feed"
+msgstr "Уведомления для этого канала включены"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open in Article &Window"
+msgstr "Открыть в &окне статьи"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open the BlindRSS user guide"
+msgstr "Открыть руководство пользователя BlindRSS"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open {label}"
+msgstr "Открыть {label}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play a media URL in the player"
+msgstr "Воспроизвести медиа-URL в проигрывателе"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the next queue entry"
+msgstr "Воспроизвести следующую запись очереди"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the previous queue entry"
+msgstr "Воспроизвести предыдущую запись очереди"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play: {e}"
+msgstr "Воспроизведение: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} article(s); delete failed: {e}"
+msgstr "Обработано статей: {done}; не удалось удалить: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} selected article(s)"
+msgstr "Обработано выбранных статей: {done}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Provider: {e}"
+msgstr "Провайдер: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Prune: {e}"
+msgstr "Очистка: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Pruned {n} old article(s)"
+msgstr "Очищено старых статей: {n}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read &Full Text"
+msgstr "Читать полный &текст"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read the release history for every version"
+msgstr "Читать историю версий каждой версии"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read: {title}"
+msgstr "Прочитано: {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reading YouTube Takeout..."
+msgstr "Чтение YouTube Takeout..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recover old podcast episodes from the Wayback Machine"
+msgstr "Восстановить старые выпуски подкастов из Wayback Machine"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh &Feeds"
+msgstr "&Обновить каналы"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh complete: {batch_total} new articles"
+msgstr "Обновление завершено: новых статей — {batch_total}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refreshing category: {path}..."
+msgstr "Обновление категории: {path}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Remove the selected category (feeds move up)"
+msgstr "Удалить выбранную категорию (каналы поднимутся на уровень выше)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed from play queue"
+msgstr "Удалено из очереди воспроизведения"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {count} article(s) from the play queue"
+msgstr "Из очереди воспроизведения удалено статей: {count}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {title}"
+msgstr "Удалено: {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescan Archive"
+msgstr "Повторно просканировать архив"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescanning archive..."
+msgstr "Повторное сканирование архива..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reset title: {e}"
+msgstr "Сбросить заголовок: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore from a backup ZIP"
+msgstr "Восстановить из ZIP резервной копии"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore staged — restart BlindRSS to apply it"
+msgstr "Восстановление подготовлено — перезапустите BlindRSS, чтобы применить"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore: {e}"
+msgstr "Восстановление: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich HTML retrieved from cache"
+msgstr "Расширенный HTML получен из кэша"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich full text unavailable; showing feed content"
+msgstr "Расширенный полный текст недоступен; показано содержимое канала"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rules that act on new articles"
+msgstr "Правила, действующие на новые статьи"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Save a backup ZIP"
+msgstr "Сохранить ZIP резервной копии"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Saved searches across all articles"
+msgstr "Сохранённые поиски по всем статьям"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Scanning for audio..."
+msgstr "Сканирование аудио..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search for a podcast or RSS feed to subscribe to"
+msgstr "Найти подкаст или RSS-канал для подписки"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search videos across sites with yt-dlp"
+msgstr "Искать видео на сайтах через yt-dlp"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select a smart folder in the tree first"
+msgstr "Сначала выберите смарт-папку в дереве"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select an article first"
+msgstr "Сначала выберите статью"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Set Feed Category..."
+msgstr "Задать категорию канала..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sign in to a YouTube account"
+msgstr "Войти в аккаунт YouTube"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder created"
+msgstr "Смарт-папка создана"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder deleted"
+msgstr "Смарт-папка удалена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder updated"
+msgstr "Смарт-папка обновлена"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort ascending"
+msgstr "Сортировка по возрастанию"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort descending"
+msgstr "Сортировка по убыванию"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop &AirPlay Cast"
+msgstr "Остановить передачу &AirPlay"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop refreshing"
+msgstr "Остановить обновление"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sync Providers"
+msgstr "Синхронизировать провайдеров"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing provider..."
+msgstr "Синхронизация провайдера..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing {started} provider(s)..."
+msgstr "Синхронизация провайдеров: {started}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That does not look like a media URL"
+msgstr "Это не похоже на медиа-URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That feed is already subscribed"
+msgstr "Этот канал уже подписан"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That hotkey combination is not usable; keeping the current one"
+msgstr "Эта комбинация клавиш непригодна; оставлена текущая"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That result has no subscription target"
+msgstr "У этого результата нет цели подписки"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translate: {e}"
+msgstr "Перевести: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translating..."
+msgstr "Перевод..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translation is disabled — enable it in Settings"
+msgstr "Перевод отключён — включите его в Настройках"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Uncategorized ({count})"
+msgstr "Без категории ({count})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Use &Default Setting"
+msgstr "Использовать &значение по умолчанию"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View &Changelog"
+msgstr "Показать журнал &изменений"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit keyboard shortcuts"
+msgstr "Показать и изменить сочетания клавиш"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit the play queue"
+msgstr "Показать и изменить очередь воспроизведения"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube Takeout import complete."
+msgstr "Импорт YouTube Takeout завершён."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg and ffprobe installed: {path}"
+msgstr "ffmpeg и ffprobe установлены: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg install: {e}"
+msgstr "Установка ffmpeg: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg installed"
+msgstr "ffmpeg установлен"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "read"
+msgstr "прочитано"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "unread"
+msgstr "не прочитано"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed"
+msgstr "yt-dlp установлен"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed: {path}"
+msgstr "yt-dlp установлен: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{label}: no player is open"
+msgstr "{label}: проигрыватель не открыт"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {e}"
+msgstr "{name}: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {feeds} feeds, {new} new articles"
+msgstr "{name}: каналов — {feeds}, новых статей — {new}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{n} matches"
+msgstr "{n} совпадений"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: archive rescan added {new}"
+msgstr "{title}: повторное сканирование архива добавило {new}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: {e}"
+msgstr "{title}: {e}"

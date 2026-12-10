@@ -7483,3 +7483,867 @@ msgstr "Título: uma linha dizendo o que deu errado ou o que você gostaria"
 
 msgid "Describe what you did, what happened, and what you expected.\nYour browser then opens GitHub with this filled in. Sign in and press Create."
 msgstr "Descreva o que você fez, o que aconteceu e o que esperava.\nDepois o navegador abre o GitHub com isso preenchido. Entre na sua conta e pressione “Create”."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Always Show Image Alt Text"
+msgstr "&Sempre mostrar texto alternativo de imagem"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Back Up Data..."
+msgstr "&Fazer backup dos dados..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Cast..."
+msgstr "&Enviar..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Copy Text"
+msgstr "&Copiar texto"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&HTML View"
+msgstr "&Visualização HTML"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Never Show Image Alt Text"
+msgstr "&Nunca mostrar texto alternativo de imagem"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Open Article..."
+msgstr "A&brir artigo..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Play Media"
+msgstr "&Reproduzir mídia"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Restore Data..."
+msgstr "Restaurar &dados..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&Translate Article"
+msgstr "&Traduzir artigo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "&User Guide"
+msgstr "&Guia do usuário"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Account changed; refresh to sync its feeds"
+msgstr "Conta alterada; atualize para sincronizar os feeds"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Add BlindRSS shortcuts to the desktop, Start menu or taskbar"
+msgstr "Adicionar atalhos do BlindRSS à área de trabalho, menu Iniciar ou barra de tarefas"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added to play queue"
+msgstr "Adicionado à fila de reprodução"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {count} article(s) to the play queue"
+msgstr "{count} artigo(s) adicionado(s) à fila de reprodução"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Added {title}"
+msgstr "Adicionado {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {target}..."
+msgstr "Adicionando {target}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adding {url}..."
+msgstr "Adicionando {url}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Adjust the equalizer"
+msgstr "Ajustar equalizador"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "AirPlay cast stopping"
+msgstr "Parando transmissão AirPlay"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce &Unread Count"
+msgstr "Anunciar contagem de não &lidos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce how many articles and podcasts are unread"
+msgstr "Anunciar quantos artigos e podcasts estão não lidos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Announce the version"
+msgstr "Anunciar versão"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article already has media"
+msgstr "O artigo já tem mídia"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link"
+msgstr "O artigo não tem link"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no link to scan"
+msgstr "O artigo não tem link para verificar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article has no media or link"
+msgstr "O artigo não tem mídia nem link"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article is already in the target language"
+msgstr "O artigo já está no idioma de destino"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article loaded"
+msgstr "Artigo carregado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article retention is unlimited — nothing to prune"
+msgstr "A retenção de artigos é ilimitada — nada para limpar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article status"
+msgstr "Status do artigo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Article translated"
+msgstr "Artigo traduzido"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Audio detected and added"
+msgstr "Áudio detectado e adicionado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Automatic refresh paused"
+msgstr "Atualização automática pausada"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Backing up data..."
+msgstr "Fazendo backup dos dados..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Cast: {e}"
+msgstr "Transmitir: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category could not be moved (name taken at the destination)"
+msgstr "Não foi possível mover a categoria (nome já usado no destino)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category not deleted (missing, or a name collision blocks it)"
+msgstr "Categoria não excluída (ausente ou conflito de nome)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category updated"
+msgstr "Categoria atualizada"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {full} created"
+msgstr "Categoria {full} criada"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} and its {n} feed(s) deleted"
+msgstr "Categoria {path} e seus {n} feed(s) excluídos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Category {path} deleted"
+msgstr "Categoria {path} excluída"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Check Forgejo for a newer release"
+msgstr "Verificar versão mais recente no Forgejo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close &Window"
+msgstr "Fechar &janela"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Close this article window"
+msgstr "Fechar esta janela de artigo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copied"
+msgstr "Copiado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy failed"
+msgstr "Falha ao copiar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy the whole article to the clipboard"
+msgstr "Copiar o artigo inteiro para a área de transferência"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Copy this article's address to the clipboard"
+msgstr "Copiar o endereço deste artigo para a área de transferência"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not add {url}: {e}"
+msgstr "Não foi possível adicionar {url}: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open account cache: {e}"
+msgstr "Não foi possível abrir o cache da conta: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not open database: {e}"
+msgstr "Não foi possível abrir o banco de dados: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not save reader mode: {e}"
+msgstr "Não foi possível salvar o modo de leitura: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Could not write file: {e}"
+msgstr "Não foi possível gravar o arquivo: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "De&leted Articles..."
+msgstr "Artigos e&xcluídos..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete category: {e}"
+msgstr "Excluir categoria: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Delete {count} Articles"
+msgstr "Excluir {count} artigos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Audio: no audio found"
+msgstr "Detectar áudio: nenhum áudio encontrado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detect Feeds on Page: {message}"
+msgstr "Detectar feeds na página: {message}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Detecting feeds on {url}..."
+msgstr "Detectando feeds em {url}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Download: {e}"
+msgstr "Baixar: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}"
+msgstr "Baixado {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloaded {path}; could not remember file: {e}"
+msgstr "Baixado {path}; não foi possível lembrar o arquivo: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloading..."
+msgstr "Baixando..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Downloads are disabled — enable them in Settings"
+msgstr "Downloads desativados — ative nas Configurações"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Export failed: {e}"
+msgstr "Falha na exportação: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported to {path}"
+msgstr "Exportado para {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Exported {path} to {file}"
+msgstr "Exportado {path} para {file}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Favorite"
+msgstr "Favorito"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fee&ds"
+msgstr "&Feeds"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed Properties..."
+msgstr "Propriedades do feed..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed URL copied"
+msgstr "URL do feed copiada"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed category set"
+msgstr "Categoria do feed definida"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed title reset"
+msgstr "Título do feed redefinido"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feed updated"
+msgstr "Feed atualizado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds and categories"
+msgstr "Feeds e categorias"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Feeds whose latest refresh failed"
+msgstr "Feeds cuja última atualização falhou"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch and read a web article by URL"
+msgstr "Buscar e ler um artigo web por URL"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetch this page again"
+msgstr "Buscar esta página novamente"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Fetching full text..."
+msgstr "Buscando texto completo..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Find feeds on a web page"
+msgstr "Encontrar feeds em uma página web"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Finding playable media..."
+msgstr "Procurando mídia reproduzível..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Found: {line}"
+msgstr "Encontrado: {line}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text (YouTube)"
+msgstr "Texto completo (YouTube)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source})"
+msgstr "Texto completo ({source})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text ({source}, cached)"
+msgstr "Texto completo ({source}, em cache)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text fetched (rich view)"
+msgstr "Texto completo obtido (visualização rica)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: nothing extracted"
+msgstr "Texto completo indisponível: nada extraído"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text unavailable: {reason}"
+msgstr "Texto completo indisponível: {reason}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Full text: {e}"
+msgstr "Texto completo: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go back to the beginning of the current file"
+msgstr "Ir para o início do arquivo atual"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Go to Beginning (Ctrl+Home)"
+msgstr "Ir para o início (Ctrl+Home)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML article loaded"
+msgstr "Artigo HTML carregado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "HTML reader is unavailable on this system"
+msgstr "O leitor HTML não está disponível neste sistema"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: always for this feed"
+msgstr "Texto alternativo de imagem: sempre para este feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: never for this feed"
+msgstr "Texto alternativo de imagem: nunca para este feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image alt text: using the global setting for this feed"
+msgstr "Texto alternativo de imagem: usar a configuração global para este feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Image link copied"
+msgstr "Link de imagem copiado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Import subscriptions from a Takeout ZIP"
+msgstr "Importar assinaturas de um ZIP do Takeout"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing OPML..."
+msgstr "Importando OPML..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Importing YouTube Takeout..."
+msgstr "Importando YouTube Takeout..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Installing missing tools: {tools}..."
+msgstr "Instalando ferramentas ausentes: {tools}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Line {line} of {total}"
+msgstr "Linha {line} de {total}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loaded {path}"
+msgstr "Carregado {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading article..."
+msgstr "Carregando artigo..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Loading queue entry..."
+msgstr "Carregando item da fila..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Looking for cast devices..."
+msgstr "Procurando dispositivos de transmissão..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Mark every shown article read"
+msgstr "Marcar todos os itens mostrados como lidos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} article(s) {state}"
+msgstr "{count} artigo(s) marcado(s) como {state}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marked {count} articles read"
+msgstr "{count} artigos marcados como lidos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Marking all read..."
+msgstr "Marcando tudo como lido..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "New category: {e}"
+msgstr "Nova categoria: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No AirPlay cast is running"
+msgstr "Nenhuma transmissão AirPlay em execução"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No article selected"
+msgstr "Nenhum artigo selecionado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No audio found"
+msgstr "Nenhum áudio encontrado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No category is selected. Select a category in the tree first."
+msgstr "Nenhuma categoria selecionada. Selecione primeiro uma categoria na árvore."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No change history for this article"
+msgstr "Este artigo não tem histórico de alterações"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No database"
+msgstr "Nenhum banco de dados"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No deleted articles"
+msgstr "Nenhum artigo excluído"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed is selected. Select a feed in the tree first."
+msgstr "Nenhum feed selecionado. Selecione primeiro um feed na árvore."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feed selected"
+msgstr "Nenhum feed selecionado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No feeds in that category"
+msgstr "Nenhum feed nessa categoria"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No image in this article"
+msgstr "Nenhuma imagem neste artigo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No next queue entry"
+msgstr "Nenhum próximo item na fila"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No previous queue entry"
+msgstr "Nenhum item anterior na fila"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No providers configured"
+msgstr "Nenhum provedor configurado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "No selected article content to copy"
+msgstr "Nenhum conteúdo de artigo selecionado para copiar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Nothing to translate"
+msgstr "Nada para traduzir"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications off for this feed"
+msgstr "Notificações desativadas para este feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Notifications on for this feed"
+msgstr "Notificações ativadas para este feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open in Article &Window"
+msgstr "Abrir em &janela do artigo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open the BlindRSS user guide"
+msgstr "Abrir o guia do usuário do BlindRSS"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open this address in your web browser"
+msgstr "Abrir este endereço no navegador web"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Open {label}"
+msgstr "Abrir {label}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play a media URL in the player"
+msgstr "Reproduzir uma URL de mídia no player"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the next queue entry"
+msgstr "Reproduzir o próximo item da fila"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play the previous queue entry"
+msgstr "Reproduzir o item anterior da fila"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Play: {e}"
+msgstr "Reproduzir: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Podcast &Archive..."
+msgstr "&Arquivo de podcasts..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} article(s); delete failed: {e}"
+msgstr "Processados {done} artigo(s); falha ao excluir: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Processed {done} selected article(s)"
+msgstr "Processados {done} artigo(s) selecionado(s)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Provider: {e}"
+msgstr "Provedor: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Prune: {e}"
+msgstr "Limpeza: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Pruned {n} old article(s)"
+msgstr "{n} artigo(s) antigo(s) removidos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Re&load"
+msgstr "Re&carregar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read &Full Text"
+msgstr "Ler texto &completo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read the release history for every version"
+msgstr "Ler o histórico de versões de cada versão"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Read: {title}"
+msgstr "Lido: {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reading YouTube Takeout..."
+msgstr "Lendo YouTube Takeout..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recommendations"
+msgstr "Recomendações"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Recover old podcast episodes from the Wayback Machine"
+msgstr "Recuperar episódios antigos de podcast da Wayback Machine"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh &Feeds"
+msgstr "&Atualizar feeds"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refresh complete: {batch_total} new articles"
+msgstr "Atualização concluída: {batch_total} novos artigos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Refreshing category: {path}..."
+msgstr "Atualizando categoria: {path}..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Remove the selected category (feeds move up)"
+msgstr "Remover a categoria selecionada (os feeds sobem um nível)"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed from play queue"
+msgstr "Removido da fila de reprodução"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {count} article(s) from the play queue"
+msgstr "{count} artigo(s) removido(s) da fila de reprodução"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Removed {title}"
+msgstr "Removido {title}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescan Archive"
+msgstr "Reverificar arquivo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rescanning archive..."
+msgstr "Reverificando arquivo..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Reset title: {e}"
+msgstr "Redefinir título: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore from a backup ZIP"
+msgstr "Restaurar de um ZIP de backup"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore staged — restart BlindRSS to apply it"
+msgstr "Restauração preparada — reinicie o BlindRSS para aplicar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Restore: {e}"
+msgstr "Restaurar: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich HTML retrieved from cache"
+msgstr "HTML rico obtido do cache"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rich full text unavailable; showing feed content"
+msgstr "Texto completo rico indisponível; mostrando conteúdo do feed"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Rules that act on new articles"
+msgstr "Regras que atuam em artigos novos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Save a backup ZIP"
+msgstr "Salvar um ZIP de backup"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Saved searches across all articles"
+msgstr "Pesquisas salvas em todos os artigos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Scanning for audio..."
+msgstr "Procurando áudio..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search for a podcast or RSS feed to subscribe to"
+msgstr "Procurar um podcast ou feed RSS para assinar"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Search videos across sites with yt-dlp"
+msgstr "Procurar vídeos em sites com yt-dlp"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select a smart folder in the tree first"
+msgstr "Selecione primeiro uma pasta inteligente na árvore"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Select an article first"
+msgstr "Selecione primeiro um artigo"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Set Feed Category..."
+msgstr "Definir categoria do feed..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show in &HTML view"
+msgstr "Mostrar em visualização &HTML"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Show the page as formatted HTML instead of plain text"
+msgstr "Mostrar a página como HTML formatado em vez de texto simples"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sign in to a YouTube account"
+msgstr "Entrar em uma conta do YouTube"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder created"
+msgstr "Pasta inteligente criada"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder deleted"
+msgstr "Pasta inteligente excluída"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Smart folder updated"
+msgstr "Pasta inteligente atualizada"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort ascending"
+msgstr "Ordenar ascendente"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sort descending"
+msgstr "Ordenar descendente"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop &AirPlay Cast"
+msgstr "Parar transmissão &AirPlay"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Stop refreshing"
+msgstr "Parar atualização"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Sync Providers"
+msgstr "Sincronizar provedores"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing provider..."
+msgstr "Sincronizando provedor..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Syncing {started} provider(s)..."
+msgstr "Sincronizando {started} provedor(es)..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That does not look like a media URL"
+msgstr "Isso não parece uma URL de mídia"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That feed is already subscribed"
+msgstr "Esse feed já está assinado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That hotkey combination is not usable; keeping the current one"
+msgstr "Essa combinação de teclas não é utilizável; mantendo a atual"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "That result has no subscription target"
+msgstr "Esse resultado não tem destino de assinatura"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "This page could not be read."
+msgstr "Esta página não pôde ser lida."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translate: {e}"
+msgstr "Traduzir: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translating..."
+msgstr "Traduzindo..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Translation is disabled — enable it in Settings"
+msgstr "A tradução está desativada — ative nas Configurações"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Uncategorized ({count})"
+msgstr "Sem categoria ({count})"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "Use &Default Setting"
+msgstr "Usar configuração &padrão"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View &Changelog"
+msgstr "Ver registro de &alterações"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit keyboard shortcuts"
+msgstr "Ver e editar atalhos de teclado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "View and edit the play queue"
+msgstr "Ver e editar a fila de reprodução"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube &Account..."
+msgstr "Conta do &YouTube..."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "YouTube Takeout import complete."
+msgstr "Importação do YouTube Takeout concluída."
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg and ffprobe installed: {path}"
+msgstr "ffmpeg e ffprobe instalados: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg install: {e}"
+msgstr "Instalação do ffmpeg: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "ffmpeg installed"
+msgstr "ffmpeg instalado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "read"
+msgstr "lido"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "unread"
+msgstr "não lido"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed"
+msgstr "yt-dlp instalado"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "yt-dlp installed: {path}"
+msgstr "yt-dlp instalado: {path}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{label}: no player is open"
+msgstr "{label}: nenhum player aberto"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {e}"
+msgstr "{name}: {e}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{name}: {feeds} feeds, {new} new articles"
+msgstr "{name}: {feeds} feeds, {new} novos artigos"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{n} matches"
+msgstr "{n} correspondências"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: archive rescan added {new}"
+msgstr "{title}: reverificação do arquivo adicionou {new}"
+
+#: app/src/main.rs, app/src/article_window.rs (issue #8)
+msgid "{title}: {e}"
+msgstr "{title}: {e}"
