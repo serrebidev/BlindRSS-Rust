@@ -14,6 +14,8 @@
 
 /// The User-Agent Caster's engine sends when it probes or talks to
 /// receivers (`caster_engine` / `caster_devices` use it verbatim).
+use std::sync::OnceLock;
+
 pub const CASTER_UA: &str = "caster/1.0";
 
 /// Bytes read to classify a stream (`caster_engine.PROBE_BYTES`).
@@ -443,6 +445,384 @@ pub fn native_hls_url(url: &str) -> Option<String> {
     })
 }
 
+/// Which rendition of a relayed source to produce: a stream
+/// copy (remux only) or an H.264/AAC transcode. The proxy keys
+/// relay processes and segment directories by this mode, so the
+/// two renditions of one source never collide.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RelayMode {
+    Copy,
+    Transcode,
+}
+
+impl RelayMode {
+    /// Short label for cache keys and diagnostics (never a URL).
+    pub fn suffix(self) -> &'static str {
+        match self {
+            RelayMode::Copy => "copy",
+            RelayMode::Transcode => "transcode",
+        }
+    }
+
+    pub fn other(self) -> Self {
+        match self {
+            RelayMode::Copy => RelayMode::Transcode,
+            RelayMode::Transcode => RelayMode::Copy,
+        }
+    }
+}
+
+/// Video codecs Cast receivers reject in a TS/HLS rendition
+/// (`caster_engine`'s `bad_video` set, verbatim).
+pub const BAD_VIDEO_CODECS: &[&str] = &[
+    "hevc",
+    "h265",
+    "av1",
+    "mpeg2video",
+    "mpeg4",
+    "vp9",
+    "vp8",
+    "theora",
+    "wmv1",
+    "wmv2",
+    "wmv3",
+    "vc1",
+    "msmpeg4v2",
+    "msmpeg4v3",
+    "mjpeg",
+];
+
+/// Audio codecs receivers will not decode from (or that
+/// MPEG-TS cannot carry) (`caster_engine`'s `bad_audio` set,
+/// verbatim).
+pub const BAD_AUDIO_CODECS: &[&str] = &[
+    "opus",
+    "vorbis",
+    "flac",
+    "alac",
+    "wmav1",
+    "wmav2",
+    "wmapro",
+    "pcm_s16le",
+    "pcm_s24le",
+    "dts",
+    "truehd",
+];
+
+/// Codec names learned about one source, split by stream kind.
+/// An empty entry means "not learned" (no ffprobe/ffprobe output
+/// or a failed probe) and selects the stream-copy fallback —
+/// exactly the pre-transcode behaviour, never a hard failure.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct StreamCodecs {
+    pub video: Vec<String>,
+    pub audio: Vec<String>,
+}
+
+/// Parse ffprobe's JSON stream listing
+/// (`-show_entries stream=codec_type,codec_name -of json`).
+/// Returns `None` on unparseable input.
+pub fn parse_ffprobe_json(text: &str) -> Option<StreamCodecs> {
+    let value: serde_json::Value = serde_json::from_str(text).ok()?;
+    let mut codecs = StreamCodecs::default();
+    for stream in value.get("streams")?.as_array()? {
+        let Some(name) = stream
+            .get("codec_name")
+            .and_then(|v| v.as_str())
+            .map(|s| s.trim().to_ascii_lowercase())
+            .filter(|s| !s.is_empty())
+        else {
+            continue;
+        };
+        match stream.get("codec_type").and_then(|v| v.as_str()) {
+            Some("video") => codecs.video.push(name),
+            Some("audio") => codecs.audio.push(name),
+            _ => {}
+        }
+    }
+    Some(codecs)
+}
+
+/// Parse codec names from ffmpeg's `-i` banner (Python
+/// `_probe_codecs`'s fallback shape: `Stream #0:1[...]: Video: hevc`).
+/// Only video and audio streams are collected.
+pub fn parse_ffmpeg_banner(text: &str) -> StreamCodecs {
+    let mut codecs = StreamCodecs::default();
+    for line in text.lines() {
+        if !line.contains("Stream #") {
+            continue;
+        }
+        for (kind, marker) in [("video", ": Video: "), ("audio", ": Audio: ")] {
+            if let Some((_, rest)) = line.split_once(marker) {
+                let name: String = rest
+                    .trim_start()
+                    .chars()
+                    .take_while(|c| c.is_ascii_alphanumeric() || *c == '_')
+                    .collect::<String>()
+                    .to_ascii_lowercase();
+                if !name.is_empty() {
+                    if kind == "video" {
+                        codecs.video.push(name);
+                    } else {
+                        codecs.audio.push(name);
+                    }
+                }
+                break;
+            }
+        }
+    }
+    codecs
+}
+
+/// Whether any learned stream is one a receiver cannot take.
+pub fn needs_transcode(codecs: &StreamCodecs) -> bool {
+    codecs
+        .video
+        .iter()
+        .any(|c| BAD_VIDEO_CODECS.contains(&c.as_str()))
+        || codecs
+            .audio
+            .iter()
+            .any(|c| BAD_AUDIO_CODECS.contains(&c.as_str()))
+}
+
+/// The rendition a request selects given what the probe learned:
+/// an explicit transcode request always transcodes; a copy
+/// request transcodes only the streams the probe proved
+/// incompatible, and copies everything else (unknown codecs
+/// included).
+pub fn effective_relay_mode(requested: RelayMode, codecs: &StreamCodecs) -> RelayMode {
+    if requested == RelayMode::Transcode || needs_transcode(codecs) {
+        RelayMode::Transcode
+    } else {
+        RelayMode::Copy
+    }
+}
+
+/// The ffmpeg codec arguments for one HLS rendition, as a pure
+/// selection mirroring `caster_engine._ffmpeg_cmd`: compatible
+/// streams copy bit-exact and only incompatible ones re-encode
+/// (video to H.264, audio to AAC 192k); a transcoded video gets
+/// a keyframe forced at every segment boundary so the HLS
+/// muxer can cut there. `force_transcode` re-encodes both kinds
+/// regardless (the ladder's last retry). Python picks a hardware
+/// encoder by timing; the port uses libx264 at `veryfast` — the
+/// preset is the bound that keeps a live relay real-time on a
+/// loaded CPU, and libx264 is in every managed ffmpeg build.
+pub fn hls_codec_args(
+    codecs: &StreamCodecs,
+    hls_time_secs: u32,
+    force_transcode: bool,
+) -> Vec<String> {
+    let video_transcode = force_transcode
+        || codecs
+            .video
+            .iter()
+            .any(|c| BAD_VIDEO_CODECS.contains(&c.as_str()));
+    let audio_transcode = force_transcode
+        || codecs
+            .audio
+            .iter()
+            .any(|c| BAD_AUDIO_CODECS.contains(&c.as_str()));
+    if !video_transcode && !audio_transcode {
+        return vec![
+            "-c".into(),
+            "copy".into(),
+            "-bsf:v".into(),
+            "dump_extra=freq=keyframe".into(),
+        ];
+    }
+    let mut args: Vec<String> = Vec::new();
+    let mut push_all = |items: &[&str]| args.extend(items.iter().map(|s| s.to_string()));
+    if video_transcode {
+        push_all(&["-c:v", "libx264", "-preset", "veryfast"]);
+    } else {
+        push_all(&["-c:v", "copy"]);
+    }
+    if audio_transcode {
+        push_all(&["-c:a", "aac", "-b:a", "192k"]);
+    } else {
+        push_all(&["-c:a", "copy"]);
+    }
+    if video_transcode {
+        args.push("-force_key_frames".into());
+        args.push(format!("expr:gte(t,n_forced*{hls_time_secs})"));
+    } else {
+        push_all(&["-bsf:v", "dump_extra=freq=keyframe"]);
+    }
+    args
+}
+
+/// Build the full ffmpeg argv for one HLS relay rendition. The
+/// source stays exactly one argv element however hostile its
+/// contents (spaces, shell metacharacters, a leading dash is
+/// rejected by the caller before this is reached): ffmpeg is
+/// spawned with an argument list, never a shell.
+pub fn build_hls_argv(
+    source: &str,
+    codec_args: &[String],
+    live: bool,
+    segment_pattern: &str,
+    playlist: &str,
+) -> Vec<String> {
+    let mut args: Vec<String> = vec!["-y".into(), "-i".into(), source.to_string()];
+    args.extend(codec_args.iter().cloned());
+    args.extend([
+        "-f".to_string(),
+        "hls".to_string(),
+        "-hls_time".to_string(),
+        if live { "2".into() } else { "6".into() },
+    ]);
+    if live {
+        args.extend([
+            "-hls_list_size".to_string(),
+            "8".to_string(),
+            "-hls_flags".to_string(),
+            "delete_segments".to_string(),
+        ]);
+    }
+    args.push("-hls_segment_filename".into());
+    args.push(segment_pattern.to_string());
+    args.push(playlist.to_string());
+    args
+}
+
+/// A log-safe rendering of a source URL: scheme, host and port
+/// only — never userinfo, path tokens, query or fragment, where
+/// feed URLs carry credentials.
+pub fn redact_url_for_log(url: &str) -> String {
+    match url::Url::parse(url) {
+        Ok(u) => {
+            let mut out = format!("{}://{}", u.scheme(), u.host_str().unwrap_or("<local>"));
+            if let Some(port) = u.port() {
+                out.push_str(&format!(":{port}"));
+            }
+            out.push('/');
+            out
+        }
+        Err(_) => {
+            if url.contains("://") {
+                "<url>".to_string()
+            } else {
+                "<local source>".to_string()
+            }
+        }
+    }
+}
+
+/// Make an ffmpeg diagnostic safe to show: the source URL (and
+/// any other URL-shaped token, which in ffmpeg output is the
+/// input it is complaining about) is replaced by its redacted
+/// form, whitespace collapses, and the result is bounded. ffmpeg
+/// names its input in most errors, so quoting it verbatim would
+/// publish feed credentials into errors and status text.
+pub fn sanitize_ffmpeg_diagnostic(text: &str, source: &str) -> String {
+    let replaced = text.replace(source, &redact_url_for_log(source));
+    let cleaned: Vec<String> = replaced
+        .split_whitespace()
+        .map(|token| {
+            if token.contains("://") {
+                redact_url_for_log(token)
+            } else {
+                token.to_string()
+            }
+        })
+        .collect();
+    let joined = cleaned.join(" ");
+    if joined.len() > 300 {
+        let mut start = joined.len() - 300;
+        while start < joined.len() && !joined.is_char_boundary(start) {
+            start += 1;
+        }
+        joined[start..].to_string()
+    } else {
+        joined
+    }
+}
+
+/// Bounded codec probe budget (Python `_probe_codecs` timeout).
+pub const CODEC_PROBE_TIMEOUT_SECS: u64 = 8;
+
+static CODEC_CACHE: OnceLock<std::sync::Mutex<std::collections::HashMap<String, StreamCodecs>>> =
+    OnceLock::new();
+
+/// Probe one source's stream codecs once per process: ffprobe's
+/// JSON listing when ffprobe resolves through the shared tool
+/// policy, else the ffmpeg `-i` banner (Python's probe). The
+/// probe is bounded by [`CODEC_PROBE_TIMEOUT_SECS`] through
+/// `run_tool` (killed and reaped on timeout) and its output is
+/// only ever parsed — diagnostics built from it are redacted
+/// before they leave this module. Any failure (tool missing,
+/// unparseable, timed out) yields empty codecs, which select
+/// stream copy: the pre-existing behaviour, not a hard failure.
+pub fn probe_source_codecs(source: &str) -> StreamCodecs {
+    if source.starts_with('-') {
+        return StreamCodecs::default();
+    }
+    let cache = CODEC_CACHE.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()));
+    {
+        let guard = cache.lock().unwrap_or_else(|p| p.into_inner());
+        if let Some(hit) = guard.get(source) {
+            return hit.clone();
+        }
+    }
+    let codecs = probe_source_codecs_uncached(source);
+    let mut guard = cache.lock().unwrap_or_else(|p| p.into_inner());
+    if guard.len() >= 64 {
+        guard.clear();
+    }
+    guard.insert(source.to_string(), codecs.clone());
+    codecs
+}
+
+fn probe_source_codecs_uncached(source: &str) -> StreamCodecs {
+    let timeout = std::time::Duration::from_secs(CODEC_PROBE_TIMEOUT_SECS);
+    if let Some(ffprobe) = crate::dependency::find_ffprobe() {
+        let owned: Vec<String> = [
+            "-v",
+            "error",
+            "-analyzeduration",
+            "2000000",
+            "-probesize",
+            "2000000",
+            "-show_entries",
+            "stream=codec_type,codec_name",
+            "-of",
+            "json",
+            source,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let refs: Vec<&str> = owned.iter().map(|s| s.as_str()).collect();
+        if let Ok(run) = crate::dependency::run_tool(&ffprobe, &refs, timeout)
+            && let Some(codecs) = parse_ffprobe_json(&run.stdout)
+            && (!codecs.video.is_empty() || !codecs.audio.is_empty())
+        {
+            return codecs;
+        }
+    }
+    if let Some(ffmpeg) = crate::silence::find_ffmpeg() {
+        let owned: Vec<String> = [
+            "-hide_banner",
+            "-analyzeduration",
+            "2000000",
+            "-probesize",
+            "2000000",
+            "-i",
+            source,
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        let refs: Vec<&str> = owned.iter().map(|s| s.as_str()).collect();
+        if let Ok(run) = crate::dependency::run_tool(&ffmpeg, &refs, timeout) {
+            return parse_ffmpeg_banner(&run.stderr);
+        }
+    }
+    StreamCodecs::default()
+}
+
 /// One load the Chromecast chain wants attempted.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LoadAttempt {
@@ -454,12 +834,16 @@ pub struct LoadAttempt {
     /// when it plays through one — the relay must be stopped when
     /// the load is replaced or the cast ends.
     pub relay_source: Option<String>,
+    /// The rendition this attempt requested from the relay
+    /// (`None` for a direct load). A copy relay the receiver
+    /// rejected is retried once as a transcoded relay.
+    pub relay_mode: Option<RelayMode>,
 }
 
 /// Relay URL maker injected into the load chain: (source URL,
-/// live) -> the relay URL to load, or an error when no relay can
-/// be started.
-pub type RelayUrlMaker = dyn FnMut(&str, bool) -> Result<String, String>;
+/// live, rendition) -> the relay URL to load, or an error when
+/// no relay can be started.
+pub type RelayUrlMaker = dyn FnMut(&str, bool, RelayMode) -> Result<String, String>;
 
 /// The `_play_chromecast` retry ladder as a state machine: the
 /// caller attempts each load, reports whether the receiver settled,
@@ -472,10 +856,13 @@ pub struct ChromecastLoadChain {
     native: Option<String>,
     relay_url: Box<RelayUrlMaker>,
     /// Index of the next retry step: 0 = native-relay fallback,
-    /// 1 = stream-type flip, 2 = conversion relay.
+    /// 1 = stream-type flip, 2 = conversion relay,
+    /// 3 = transcoded-relay retry (once).
     step: u8,
     current: Option<LoadAttempt>,
     relay_used: bool,
+    relay_mode: Option<RelayMode>,
+    transcode_retried: bool,
     used_native: bool,
 }
 
@@ -484,7 +871,7 @@ impl ChromecastLoadChain {
         source_url: &str,
         probe: ProbeResult,
         native: Option<String>,
-        relay_url: impl FnMut(&str, bool) -> Result<String, String> + 'static,
+        relay_url: impl FnMut(&str, bool, RelayMode) -> Result<String, String> + 'static,
     ) -> Self {
         Self {
             source_url: source_url.to_string(),
@@ -494,6 +881,8 @@ impl ChromecastLoadChain {
             step: 0,
             current: None,
             relay_used: false,
+            relay_mode: None,
+            transcode_retried: false,
             used_native: false,
         }
     }
@@ -514,15 +903,22 @@ impl ChromecastLoadChain {
         }
     }
 
-    fn relay_attempt(&mut self, live: bool, stream_type: &'static str) -> Option<LoadAttempt> {
-        match (self.relay_url)(&self.source_url, live) {
+    fn relay_attempt(
+        &mut self,
+        live: bool,
+        stream_type: &'static str,
+        mode: RelayMode,
+    ) -> Option<LoadAttempt> {
+        match (self.relay_url)(&self.source_url, live, mode) {
             Ok(url) => {
                 self.relay_used = true;
+                self.relay_mode = Some(mode);
                 Some(LoadAttempt {
                     url,
                     mime: HLS_MIME.to_string(),
                     stream_type,
                     relay_source: Some(self.source_url.clone()),
+                    relay_mode: Some(mode),
                 })
             }
             Err(_) => None,
@@ -539,20 +935,24 @@ impl ChromecastLoadChain {
                     mime: HLS_MIME.to_string(),
                     stream_type: "LIVE",
                     relay_source: None,
+                    relay_mode: None,
                 }
             } else {
-                self.relay_attempt(true, "LIVE")?
+                self.relay_attempt(true, "LIVE", RelayMode::Copy)?
             }
         } else if self.probe.is_ts() {
             // A transport stream the receiver cannot demux: relay
-            // it (remux to HLS) from the start.
-            self.relay_attempt(self.probe.is_live, self.stream_type())?
+            // it (remux to HLS) from the start. The relay producer
+            // upgrades incompatible codecs to a transcode on its
+            // own probe; the copy request is the cheap first try.
+            self.relay_attempt(self.probe.is_live, self.stream_type(), RelayMode::Copy)?
         } else {
             LoadAttempt {
                 url: self.source_url.clone(),
                 mime: self.probe.mime.clone(),
                 stream_type: self.stream_type(),
                 relay_source: None,
+                relay_mode: None,
             }
         };
         self.current = Some(attempt.clone());
@@ -565,16 +965,19 @@ impl ChromecastLoadChain {
     /// `_play_chromecast`'s order: a rejected native playlist falls
     /// back to the live relay, then the stream type flips
     /// LIVE <-> BUFFERED on the same URL, then — only for a direct
-    /// load of on-demand media — the conversion relay. At most
+    /// load of on-demand media — the conversion relay, and finally
+    /// a copy relay the receiver rejected is retried once as a
+    /// transcoded relay (the TS-with-bad-codecs case). At most
     /// four loads are ever attempted for one cast.
     pub fn advance(&mut self) -> Option<LoadAttempt> {
-        while self.step < 3 {
+        while self.step < 4 {
             let step = self.step;
             self.step += 1;
             match step {
                 0 => {
-                    if self.used_native {
-                        let attempt = self.relay_attempt(true, "LIVE")?;
+                    if self.used_native
+                        && let Some(attempt) = self.relay_attempt(true, "LIVE", RelayMode::Copy)
+                    {
                         self.current = Some(attempt.clone());
                         return Some(attempt);
                     }
@@ -588,15 +991,33 @@ impl ChromecastLoadChain {
                     self.current = Some(attempt.clone());
                     return Some(attempt);
                 }
-                _ => {
+                2 => {
                     if !self.relay_used
                         && !self.probe.is_live
                         && self.current.as_ref().map(|c| c.url.as_str())
                             == Some(self.source_url.as_str())
+                        && let Some(attempt) =
+                            self.relay_attempt(false, "BUFFERED", RelayMode::Copy)
                     {
-                        let attempt = self.relay_attempt(false, "BUFFERED")?;
                         self.current = Some(attempt.clone());
                         return Some(attempt);
+                    }
+                }
+                _ => {
+                    if self.relay_used
+                        && self.relay_mode == Some(RelayMode::Copy)
+                        && !self.transcode_retried
+                    {
+                        self.transcode_retried = true;
+                        let stream_type = self.stream_type();
+                        if let Some(attempt) = self.relay_attempt(
+                            self.probe.is_live,
+                            stream_type,
+                            RelayMode::Transcode,
+                        ) {
+                            self.current = Some(attempt.clone());
+                            return Some(attempt);
+                        }
                     }
                 }
             }
@@ -619,10 +1040,10 @@ impl ChromecastLoadChain {
 pub fn prepare_upnp_target(
     url: &str,
     probe: &ProbeResult,
-    relay_url: &dyn Fn(&str, bool) -> Result<String, String>,
+    relay_url: &dyn Fn(&str, bool, RelayMode) -> Result<String, String>,
 ) -> Result<(String, String, Option<String>), String> {
     if probe.is_ts() || !(url.starts_with("http://") || url.starts_with("https://")) {
-        let play = relay_url(url, probe.is_live)?;
+        let play = relay_url(url, probe.is_live, RelayMode::Copy)?;
         Ok((play, HLS_MIME.to_string(), Some(url.to_string())))
     } else {
         Ok((url.to_string(), probe.mime.clone(), None))
@@ -635,10 +1056,10 @@ pub fn prepare_upnp_target(
 pub fn prepare_roku_target(
     url: &str,
     probe: &ProbeResult,
-    relay_url: &dyn Fn(&str, bool) -> Result<String, String>,
+    relay_url: &dyn Fn(&str, bool, RelayMode) -> Result<String, String>,
 ) -> Result<(String, String, Option<String>), String> {
     if probe.is_ts() {
-        let play = relay_url(url, probe.is_live)?;
+        let play = relay_url(url, probe.is_live, RelayMode::Copy)?;
         Ok((play, HLS_MIME.to_string(), Some(url.to_string())))
     } else {
         Ok((url.to_string(), roku_mime(url), None))

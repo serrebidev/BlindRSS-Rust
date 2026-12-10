@@ -5,9 +5,9 @@
 //! transports, generated TS bytes).
 
 use blindrss_core::castmedia::{
-    ChromecastLoadChain, LiveWatchdog, ProbeResponse, ProbeResult, WatchdogAction, classify_head,
-    looks_like_mpegts, native_hls_url_with, prepare_roku_target, prepare_upnp_target, probe_media,
-    probe_media_with,
+    ChromecastLoadChain, LiveWatchdog, ProbeResponse, ProbeResult, RelayMode, WatchdogAction,
+    classify_head, looks_like_mpegts, native_hls_url_with, prepare_roku_target,
+    prepare_upnp_target, probe_media, probe_media_with,
 };
 use blindrss_core::castsession::{MediaStatus, SettleOutcome, await_playing_from, load_payload};
 use std::cell::RefCell;
@@ -203,19 +203,23 @@ fn native_hls_needs_a_live_short_segment_playlist() {
     );
 }
 
-/// The fake relay maker plus its log of `live` flags, in call order.
+/// The fake relay maker plus its log of `(live, mode)` flags,
+/// in call order.
 type FakeRelay = (
-    Box<dyn FnMut(&str, bool) -> Result<String, String>>,
-    std::rc::Rc<RefCell<Vec<bool>>>,
+    Box<dyn FnMut(&str, bool, RelayMode) -> Result<String, String>>,
+    std::rc::Rc<RefCell<Vec<(bool, RelayMode)>>>,
 );
 
 fn fake_relay() -> FakeRelay {
     let calls = std::rc::Rc::new(RefCell::new(Vec::new()));
     let seen = calls.clone();
     (
-        Box::new(move |_source: &str, live: bool| {
-            seen.borrow_mut().push(live);
-            Ok("http://relay.test/pl.m3u8".to_string())
+        Box::new(move |_source: &str, live: bool, mode: RelayMode| {
+            seen.borrow_mut().push((live, mode));
+            Ok(match mode {
+                RelayMode::Copy => "http://relay.test/pl.m3u8".to_string(),
+                RelayMode::Transcode => "http://relay.test/pl-t.m3u8".to_string(),
+            })
         }),
         calls,
     )
@@ -250,8 +254,17 @@ fn chain_vod_direct_flips_then_converts_then_gives_up() {
     assert_eq!(a3.mime, "application/vnd.apple.mpegurl");
     assert_eq!(a3.stream_type, "BUFFERED");
     assert_eq!(a3.relay_source.as_deref(), Some("http://x.test/movie.mp4"));
-    assert!(chain.advance().is_none()); // bounded: 3 loads total
-    assert_eq!(*relay_calls.borrow(), vec![false]);
+    assert_eq!(a3.relay_mode, Some(RelayMode::Copy));
+    // A rejected copy relay is retried once as a transcode.
+    let a4 = chain.advance().unwrap();
+    assert_eq!(a4.url, "http://relay.test/pl-t.m3u8");
+    assert_eq!(a4.relay_mode, Some(RelayMode::Transcode));
+    assert_eq!(a4.stream_type, "BUFFERED");
+    assert!(chain.advance().is_none()); // bounded: 4 loads total, transcode once
+    assert_eq!(
+        *relay_calls.borrow(),
+        vec![(false, RelayMode::Copy), (false, RelayMode::Transcode)]
+    );
 }
 
 #[test]
@@ -272,8 +285,15 @@ fn chain_native_falls_back_to_relay_then_flips() {
     let a3 = chain.advance().unwrap();
     assert_eq!(a3.url, a2.url);
     assert_eq!(a3.stream_type, "BUFFERED"); // the flip
-    assert!(chain.advance().is_none());
-    assert_eq!(*relay_calls.borrow(), vec![true]);
+    let a4 = chain.advance().unwrap();
+    assert_eq!(a4.url, "http://relay.test/pl-t.m3u8");
+    assert_eq!(a4.relay_mode, Some(RelayMode::Transcode));
+    assert_eq!(a4.stream_type, "LIVE");
+    assert!(chain.advance().is_none()); // bounded: transcode retried once
+    assert_eq!(
+        *relay_calls.borrow(),
+        vec![(true, RelayMode::Copy), (true, RelayMode::Transcode)]
+    );
 }
 
 #[test]
@@ -290,7 +310,12 @@ fn chain_ts_live_without_native_starts_at_the_relay() {
     assert_eq!(a1.stream_type, "LIVE");
     let a2 = chain.advance().unwrap();
     assert_eq!(a2.stream_type, "BUFFERED");
-    assert!(chain.advance().is_none()); // no conversion: relay already used
+    // No conversion (relay already used), but the rejected copy
+    // relay is retried once as a transcode, then the bound stops.
+    let a3 = chain.advance().unwrap();
+    assert_eq!(a3.url, "http://relay.test/pl-t.m3u8");
+    assert_eq!(a3.stream_type, "LIVE");
+    assert!(chain.advance().is_none());
 }
 
 #[test]
@@ -305,12 +330,22 @@ fn chain_ts_vod_relays_buffered() {
     let a1 = chain.first().unwrap();
     assert_eq!(a1.url, "http://relay.test/pl.m3u8");
     assert_eq!(a1.stream_type, "BUFFERED");
-    assert_eq!(*relay_calls.borrow(), vec![false]);
+    assert_eq!(a1.relay_mode, Some(RelayMode::Copy));
+    let a2 = chain.advance().unwrap();
+    assert_eq!(a2.stream_type, "LIVE"); // the flip on the same relay URL
+    let a3 = chain.advance().unwrap();
+    assert_eq!(a3.url, "http://relay.test/pl-t.m3u8");
+    assert_eq!(a3.relay_mode, Some(RelayMode::Transcode));
+    assert!(chain.advance().is_none());
+    assert_eq!(
+        *relay_calls.borrow(),
+        vec![(false, RelayMode::Copy), (false, RelayMode::Transcode)]
+    );
 }
 
 #[test]
 fn upnp_and_roku_targets_follow_the_probe() {
-    let relay = |_: &str, _: bool| Ok("http://relay.test/pl.m3u8".to_string());
+    let relay = |_: &str, _: bool, _: RelayMode| Ok("http://relay.test/pl.m3u8".to_string());
     // UPnP: TS relays; plain HTTP plays with the probed mime.
     let (url, mime, relayed) = prepare_upnp_target(
         "http://x.test/ch",
@@ -595,7 +630,8 @@ fn hls_relay_starts_serves_and_stops() {
                 .collect()
         })
         .unwrap_or_default();
-    let playlist_url = blindrss_core::proxy::start_hls_relay(&source, true).expect("relay starts");
+    let playlist_url = blindrss_core::proxy::start_hls_relay(&source, true, RelayMode::Copy)
+        .expect("relay starts");
     assert!(playlist_url.contains("mode=live"), "{playlist_url}");
     assert!(blindrss_core::proxy::hls_relay_active(&source));
     // The playlist is served through the proxy with segments.
