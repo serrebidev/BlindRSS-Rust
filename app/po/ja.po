@@ -8296,3 +8296,55 @@ msgstr "{title}: アーカイブの再スキャンで{new}件を追加しまし�
 #: app/src/main.rs, app/src/article_window.rs (issue #8)
 msgid "{title}: {e}"
 msgstr "{title}: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete Article Permanently"
+msgstr "記事を完全に削除"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete {count} Articles Permanently"
+msgstr "{count}件の記事を完全に削除"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently delete {n} articles? They cannot be restored."
+msgstr "{n}件の記事を完全に削除しますか? 復元できなくなります。"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "This is a deleted article. Restore it first."
+msgstr "これは削除済みの記事です。先に復元してください。"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s)"
+msgstr "{done}件の記事を完全に削除しました"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here"
+msgstr "{done}件の記事を完全に削除しました; {failed}件は削除できず、ここに残っています"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}"
+msgstr "{done}件の記事を完全に削除しました; {failed}件は削除できず、ここに残っています: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s)"
+msgstr "{done}件の記事を復元しました"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here"
+msgstr "{done}件の記事を復元しました; {failed}件は復元できず、ここに残っています"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here: {e}"
+msgstr "{done}件の記事を復元しました; {failed}件は復元できず、ここに残っています: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Could not load deleted articles: {e}"
+msgstr "削除済みの記事を読み込めませんでした: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} failed and remain in the list"
+msgstr "{done}件の記事を完全に削除しました; {failed}件は失敗し、リストに残っています"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} failed and remain in the list"
+msgstr "{done}件の記事を復元しました; {failed}件は失敗し、リストに残っています"

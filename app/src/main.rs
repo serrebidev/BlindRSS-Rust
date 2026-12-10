@@ -2959,6 +2959,10 @@ fn topic_for_menu_id(id: i32) -> Option<&'static str> {
         M_FIND | M_FIND_NEXT => "reading-pane",
         M_MARK_READ_SEL | M_MARK_UNREAD_SEL | M_MARKALL_CTX => "read-status",
         M_QUEUE_ADD_SEL | M_QUEUE_REMOVE_SEL => "play-queue",
+        // Deleted view purge/restore (Forgejo #6): Restore is
+        // not registry-backed, so it maps here like Delete's
+        // command topic does.
+        M_RESTORE_ARTICLE => "deleted-articles",
         M_COPY_IMAGE => "clipboard",
         M_ACTIVATE => "opening-articles",
         M_PLAYER_SHOW_HIDE => "player",
@@ -3084,11 +3088,9 @@ fn state_is_deleted_view(state: &State) -> bool {
 /// the Deleted view: the tombstone snapshot keeps the state it
 /// had at deletion time, so the change can only apply after a
 /// restore. Spoken instead of pretending it happened.
-const DELETED_VIEW_RESTORE_FIRST: &str = "This is a deleted article. Restore it first.";
-
 fn state_guard_deleted_view(state: &State, frame: &Frame) -> bool {
     if state_is_deleted_view(state) {
-        frame.set_status_text(DELETED_VIEW_RESTORE_FIRST, 0);
+        frame.set_status_text(&t("This is a deleted article. Restore it first."), 0);
         true
     } else {
         false
@@ -6393,15 +6395,13 @@ fn main() {
             if in_deleted_view {
                 if confirm && cfg.get_bool("confirm_article_delete", true) {
                     let prompt = if articles.len() == 1 {
-                        "Permanently delete this article? It cannot be restored.".to_string()
+                        t("Permanently delete this article? It cannot be restored.")
                     } else {
-                        format!(
-                            "Permanently delete {} articles? They cannot be restored.",
-                            articles.len()
-                        )
+                        t("Permanently delete {n} articles? They cannot be restored.")
+                            .replace("{n}", &articles.len().to_string())
                     };
                     let md =
-                        MessageDialog::builder(&frame_del, &prompt, "Confirm Permanent Delete")
+                        MessageDialog::builder(&frame_del, &prompt, &t("Confirm Permanent Delete"))
                             .with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconWarning)
                             .build();
                     let answer = md.show_modal();
@@ -6435,15 +6435,20 @@ fn main() {
                 refill_articles(&mut st, &list);
                 let note = if failed > 0 {
                     match &first_error {
-                        Some(e) => format!(
-                            "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}"
-                        ),
-                        None => format!(
-                            "Permanently deleted {done} article(s); {failed} could not be deleted and remain here"
-                        ),
+                        Some(e) => t(
+                            "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}",
+                        )
+                        .replace("{done}", &done.to_string())
+                        .replace("{failed}", &failed.to_string())
+                        .replace("{e}", &e.to_string()),
+                        None => t(
+                            "Permanently deleted {done} article(s); {failed} could not be deleted and remain here",
+                        )
+                        .replace("{done}", &done.to_string())
+                        .replace("{failed}", &failed.to_string()),
                     }
                 } else {
-                    format!("Permanently deleted {done} article(s)")
+                    t("Permanently deleted {done} article(s)").replace("{done}", &done.to_string())
                 };
                 frame_del.set_status_text(&note, 0);
                 announce("general", &note);
@@ -6532,7 +6537,7 @@ fn main() {
                     .collect()
             };
             if articles.is_empty() {
-                frame_res.set_status_text("Select an article first", 0);
+                frame_res.set_status_text(&t("Select an article first"), 0);
                 return;
             }
             let mut st = state_res.borrow_mut();
@@ -6561,15 +6566,20 @@ fn main() {
             refill_articles(&mut st, &list);
             let note = if failed > 0 {
                 match &first_error {
-                    Some(e) => format!(
-                        "Restored {done} article(s); {failed} could not be restored and remain here: {e}"
-                    ),
-                    None => format!(
-                        "Restored {done} article(s); {failed} could not be restored and remain here"
-                    ),
+                    Some(e) => t(
+                        "Restored {done} article(s); {failed} could not be restored and remain here: {e}",
+                    )
+                    .replace("{done}", &done.to_string())
+                    .replace("{failed}", &failed.to_string())
+                    .replace("{e}", &e.to_string()),
+                    None => t(
+                        "Restored {done} article(s); {failed} could not be restored and remain here",
+                    )
+                    .replace("{done}", &done.to_string())
+                    .replace("{failed}", &failed.to_string()),
                 }
             } else {
-                format!("Restored {done} article(s)")
+                t("Restored {done} article(s)").replace("{done}", &done.to_string())
             };
             frame_res.set_status_text(&note, 0);
             announce("general", &note);
@@ -6708,7 +6718,8 @@ fn main() {
                 let rows = match db.deleted_articles() {
                     Ok(rows) => rows,
                     Err(e) => {
-                        let note = format!("Could not load deleted articles: {e}");
+                        let note = t("Could not load deleted articles: {e}")
+                            .replace("{e}", &e.to_string());
                         frame_deleted.set_status_text(&note, 0);
                         announce("general", &note);
                         return;
@@ -6725,7 +6736,7 @@ fn main() {
                 frame_deleted.set_status_text(&t("No deleted articles"), 0);
                 return;
             }
-            let dlg = Dialog::builder(&frame_deleted, "Deleted Articles").build();
+            let dlg = Dialog::builder(&frame_deleted, &t("Deleted Articles")).build();
             crate::dialogs::escape_closes(&dlg);
             dlg.set_size(Size::new(820, 480));
             let search_label = StaticText::builder(&dlg).with_label("Search:").build();
@@ -6883,15 +6894,23 @@ fn main() {
                     // Re-apply the current search filter; failed
                     // rows are still in all_rows, so they reappear.
                     refilter_o();
-                    let verb = if purge {
-                        "Permanently deleted"
-                    } else {
-                        "Restored"
-                    };
                     let note = if failed > 0 {
-                        format!("{verb} {done} article(s); {failed} failed and remain in the list")
+                        if purge {
+                            t(
+                                "Permanently deleted {done} article(s); {failed} failed and remain in the list",
+                            )
+                            .replace("{done}", &done.to_string())
+                            .replace("{failed}", &failed.to_string())
+                        } else {
+                            t("Restored {done} article(s); {failed} failed and remain in the list")
+                                .replace("{done}", &done.to_string())
+                                .replace("{failed}", &failed.to_string())
+                        }
+                    } else if purge {
+                        t("Permanently deleted {done} article(s)")
+                            .replace("{done}", &done.to_string())
                     } else {
-                        format!("{verb} {done} article(s)")
+                        t("Restored {done} article(s)").replace("{done}", &done.to_string())
                     };
                     status_lbl.set_label(&note);
                     frame_deleted.set_status_text(&note, 0);
@@ -6915,11 +6934,12 @@ fn main() {
                         return;
                     }
                     let prompt = if n == 1 {
-                        "Permanently delete this article? It cannot be restored.".to_string()
+                        t("Permanently delete this article? It cannot be restored.")
                     } else {
-                        format!("Permanently delete {n} articles? They cannot be restored.")
+                        t("Permanently delete {n} articles? They cannot be restored.")
+                            .replace("{n}", &n.to_string())
                     };
-                    let md = MessageDialog::builder(&dlg, &prompt, "Confirm Permanent Delete")
+                    let md = MessageDialog::builder(&dlg, &prompt, &t("Confirm Permanent Delete"))
                         .with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconWarning)
                         .build();
                     let answer = md.show_modal();
@@ -6934,7 +6954,7 @@ fn main() {
                 Rc::new(move || {
                     let targets = selected_q();
                     let Some(a) = targets.first() else {
-                        status_lbl.set_label("Select an article first");
+                        status_lbl.set_label(&t("Select an article first"));
                         return;
                     };
                     let body = a
@@ -14253,6 +14273,19 @@ mod ui_parity_tests {
             Some("Ctrl+O"),
         );
         assert_eq!(rebound, "A&brir artículo... (Ctrl+O)");
+        // Deleted view (Forgejo #6 strings routed through t() at
+        // integration): tree label, permanent-delete context
+        // item with its code-supplied Del accelerator, and the
+        // restore-first status all resolve in Spanish.
+        assert_eq!(patois::t("Deleted Articles"), "Artículos eliminados");
+        assert_eq!(
+            format!("{}\tDel", patois::t("Delete Article Permanently")),
+            "Eliminar artículo permanentemente\tDel"
+        );
+        assert_eq!(
+            patois::t("This is a deleted article. Restore it first."),
+            "Este es un artículo eliminado. Restaúrelo primero."
+        );
         patois::set_locale("en");
         assert_eq!(patois::t("Settings"), "Settings");
     }
@@ -14405,6 +14438,11 @@ mod ui_parity_tests {
             "&t(\"All Articles\")",
             "with_label(&t(\"Search\"))",
             "t(\"Delete {count} Articles\")",
+            "&t(\"Deleted Articles\")",
+            "t(\"Delete Article Permanently\")",
+            "t(\"Delete {count} Articles Permanently\")",
+            "t(\"Restore Article\")",
+            "t(\"This is a deleted article. Restore it first.\")",
             "t(\"Cu&t\")",
             "t(\"No article selected\")",
             "t(\"Marked {count} articles read\")",
@@ -14473,6 +14511,17 @@ mod ui_parity_tests {
             "Rewind (Ctrl+Left)",
             "Delete {count} Articles",
             "Open {label}",
+            // Deleted view (Forgejo #6 routed through t() at
+            // integration): tree/context labels, confirm and
+            // status/announcement strings.
+            "Deleted Articles",
+            "Delete Article Permanently",
+            "Delete {count} Articles Permanently",
+            "Permanently delete {n} articles? They cannot be restored.",
+            "This is a deleted article. Restore it first.",
+            "Permanently deleted {done} article(s)",
+            "Restored {done} article(s)",
+            "Could not load deleted articles: {e}",
         ];
         let po_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("po");
         for locale in [
@@ -14732,11 +14781,30 @@ mod ui_parity_tests {
             window.contains("append_item_with_data(&root, &t(\"All Articles\"), String::new()"),
             "no top-level All Articles node"
         );
-        // Forgejo #6: the Deleted Articles node rides in the
-        // same flat top level, carrying the shared view id.
+        // Forgejo #6 + #8 integrated shape: the Deleted
+        // Articles node rides in the same flat top level,
+        // translated like Favorites, right after Favorites
+        // and before Smart Folders, with Uncategorized last.
+        let start = main.find("fn rebuild_tree").unwrap();
+        let window = &main[start..(start + 9000).min(main.len())];
+        let favorites = window
+            .find("&t(\"Favorites\")")
+            .expect("translated Favorites node missing");
+        let deleted = window
+            .find("&t(\"Deleted Articles\")")
+            .expect("translated Deleted Articles node missing");
+        let smart = window
+            .find("&t(\"Smart Folders\")")
+            .expect("translated Smart Folders node missing");
+        let uncat = window
+            .find("append_item_with_data(&root, label, \"cat:Uncategorized\"")
+            .expect("Uncategorized append missing");
         assert!(
-            main.contains("\"Deleted Articles\"")
-                && main.contains("blindrss_core::db::DELETED_VIEW_ID.to_string()"),
+            favorites < deleted && deleted < smart && smart < uncat,
+            "tree order changed: Favorites, Deleted Articles, Smart Folders, Uncategorized last"
+        );
+        assert!(
+            window.contains("blindrss_core::db::DELETED_VIEW_ID.to_string()"),
             "no Deleted Articles tree node"
         );
     }
@@ -15916,6 +15984,31 @@ mod ui_parity_tests {
         assert_eq!(
             topic_for_menu_id(M_DELETE_ARTICLE),
             Some("deleted-articles")
+        );
+        // Deleted-view Restore (Forgejo #6, not registry-backed):
+        // resolves by id even though its label carries a live
+        // count, and the English label template resolves too.
+        assert_eq!(
+            topic_for_menu_id(M_RESTORE_ARTICLE),
+            Some("deleted-articles")
+        );
+        assert_eq!(
+            blindrss_core::help_topics::topic_for_menu_label("Restore 4 Articles"),
+            Some("deleted-articles")
+        );
+        assert_eq!(
+            blindrss_core::help_topics::topic_for_menu_label("Delete 3 Articles Permanently\tDel"),
+            Some("deleted-articles")
+        );
+        // The label fallback is English-only by design (core
+        // `topic_for_menu_label`): a translated shown label
+        // answers nothing there, which is exactly why the
+        // id-first resolution above carries menus in every
+        // locale and the label path only ever sees id-less
+        // submenu titles.
+        assert_eq!(
+            blindrss_core::help_topics::topic_for_menu_label("Restaurar 4 artículos"),
+            None
         );
         assert_eq!(topic_for_menu_id(M_SPEED_UP), Some("playback-speed"));
         assert_eq!(

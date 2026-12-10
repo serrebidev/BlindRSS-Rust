@@ -9329,3 +9329,55 @@ msgstr "{title}: повторное сканирование архива доб
 #: app/src/main.rs, app/src/article_window.rs (issue #8)
 msgid "{title}: {e}"
 msgstr "{title}: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete Article Permanently"
+msgstr "Удалить статью безвозвратно"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete {count} Articles Permanently"
+msgstr "Удалить статей безвозвратно: {count}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently delete {n} articles? They cannot be restored."
+msgstr "Безвозвратно удалить {n} статей? Их нельзя будет восстановить."
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "This is a deleted article. Restore it first."
+msgstr "Это удалённая статья. Сначала восстановите её."
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s)"
+msgstr "Безвозвратно удалено статей: {done}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here"
+msgstr "Безвозвратно удалено статей: {done}; {failed} не удалось удалить, они остаются здесь"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}"
+msgstr "Безвозвратно удалено статей: {done}; {failed} не удалось удалить, они остаются здесь: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s)"
+msgstr "Восстановлено статей: {done}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here"
+msgstr "Восстановлено статей: {done}; {failed} не удалось восстановить, они остаются здесь"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here: {e}"
+msgstr "Восстановлено статей: {done}; {failed} не удалось восстановить, они остаются здесь: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Could not load deleted articles: {e}"
+msgstr "Не удалось загрузить удалённые статьи: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} failed and remain in the list"
+msgstr "Безвозвратно удалено статей: {done}; {failed} не удалось, они остаются в списке"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} failed and remain in the list"
+msgstr "Восстановлено статей: {done}; {failed} не удалось, они остаются в списке"

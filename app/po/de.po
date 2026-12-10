@@ -8410,3 +8410,55 @@ msgstr "{title}: Archiv-Durchlauf hat {new} hinzugefügt"
 #: app/src/main.rs, app/src/article_window.rs (issue #8)
 msgid "{title}: {e}"
 msgstr "{title}: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete Article Permanently"
+msgstr "Artikel endgültig löschen"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete {count} Articles Permanently"
+msgstr "{count} Artikel endgültig löschen"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently delete {n} articles? They cannot be restored."
+msgstr "{n} Artikel endgültig löschen? Sie können nicht wiederhergestellt werden."
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "This is a deleted article. Restore it first."
+msgstr "Dies ist ein gelöschter Artikel. Stellen Sie ihn zuerst wieder her."
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s)"
+msgstr "{done} Artikel endgültig gelöscht"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here"
+msgstr "{done} Artikel endgültig gelöscht; {failed} konnten nicht gelöscht werden und bleiben hier"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}"
+msgstr "{done} Artikel endgültig gelöscht; {failed} konnten nicht gelöscht werden und bleiben hier: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s)"
+msgstr "{done} Artikel wiederhergestellt"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here"
+msgstr "{done} Artikel wiederhergestellt; {failed} konnten nicht wiederhergestellt werden und bleiben hier"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here: {e}"
+msgstr "{done} Artikel wiederhergestellt; {failed} konnten nicht wiederhergestellt werden und bleiben hier: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Could not load deleted articles: {e}"
+msgstr "Gelöschte Artikel konnten nicht geladen werden: {e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} failed and remain in the list"
+msgstr "{done} Artikel endgültig gelöscht; {failed} sind fehlgeschlagen und bleiben in der Liste"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} failed and remain in the list"
+msgstr "{done} Artikel wiederhergestellt; {failed} sind fehlgeschlagen und bleiben in der Liste"

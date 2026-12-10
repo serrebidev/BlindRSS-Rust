@@ -8179,3 +8179,55 @@ msgstr "{title}：归檔重掃新增了 {new}"
 #: app/src/main.rs, app/src/article_window.rs (issue #8)
 msgid "{title}: {e}"
 msgstr "{title}：{e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete Article Permanently"
+msgstr "永久刪除文章"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Delete {count} Articles Permanently"
+msgstr "永久刪除 {count} 篇文章"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently delete {n} articles? They cannot be restored."
+msgstr "永久刪除 {n} 篇文章?此操作無法還原。"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "This is a deleted article. Restore it first."
+msgstr "這是已刪除的文章。請先還原它。"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s)"
+msgstr "已永久刪除 {done} 篇文章"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here"
+msgstr "已永久刪除 {done} 篇文章；{failed} 篇無法刪除，仍保留在此處"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} could not be deleted and remain here: {e}"
+msgstr "已永久刪除 {done} 篇文章；{failed} 篇無法刪除，仍保留在此處：{e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s)"
+msgstr "已還原 {done} 篇文章"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here"
+msgstr "已還原 {done} 篇文章；{failed} 篇無法還原，仍保留在此處"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} could not be restored and remain here: {e}"
+msgstr "已還原 {done} 篇文章；{failed} 篇無法還原，仍保留在此處：{e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Could not load deleted articles: {e}"
+msgstr "無法載入已刪除的文章：{e}"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Permanently deleted {done} article(s); {failed} failed and remain in the list"
+msgstr "已永久刪除 {done} 篇文章；{failed} 篇失敗，仍保留在清單中"
+
+#: app/src/main.rs (issues #6/#8 integration)
+msgid "Restored {done} article(s); {failed} failed and remain in the list"
+msgstr "已還原 {done} 篇文章；{failed} 篇失敗，仍保留在清單中"
