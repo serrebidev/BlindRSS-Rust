@@ -2624,6 +2624,19 @@ enum RefreshMsg {
     /// The Windows global show/hide hotkey fired.
     #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
     ToggleWindow,
+    /// F1 pressed inside a native Windows menu (WM_HELP,
+    /// captured by the hotkey.rs subclass): the tracked menu
+    /// session plus the item Windows named in the request.
+    /// Sent to the drain, never shown from the subclass — the
+    /// menu's modal loop still owns input until WM_CANCELMODE
+    /// lands, and a help dialog created inside it would open
+    /// behind the menu.
+    #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+    MenuHelp {
+        context: blindrss_core::help_topics::MenuHelpContext,
+        named_id: Option<i32>,
+        named_label: Option<String>,
+    },
     /// Background watcher (cookie auto-import, translation
     /// updates) reporting through the status bar.
     StatusNote(String),
@@ -2797,74 +2810,171 @@ const M_ANNOUNCE_UNREAD: i32 = 2249;
 const M_CHAPTER_LINK_BASE: i32 = 2900;
 const M_CHAPTER_LINK_COUNT: i32 = 1000;
 
+/// Shortcut command id -> native menu item id, ONE table for
+/// both directions: dispatch routes a remappable command
+/// through the menu action, and menu F1 help inverts it to
+/// find the command (and so the guide section) a highlighted
+/// item runs. Two hand-kept matches would drift.
+const SHORTCUT_MENU_IDS: &[(&str, i32)] = &[
+    ("feeds.add", M_ADD_FEED),
+    ("feeds.remove", M_REMOVE_FEED),
+    ("feeds.refresh_all", M_REFRESH),
+    ("feeds.stop_refresh", M_STOP_REFRESH),
+    ("feeds.refresh_selected", M_REFRESH_FEED),
+    ("feeds.edit_selected", M_EDIT_SELECTED),
+    ("feeds.mark_all_read", M_MARKALL),
+    ("feeds.view_errors", M_FEED_ERRORS),
+    ("feeds.copy_url", M_COPY_FEED_URL),
+    ("feeds.add_category", M_ADD_CAT),
+    ("feeds.remove_category", M_DEL_CAT),
+    ("feeds.import_opml", M_IMPORT_OPML),
+    ("feeds.import_youtube_takeout", M_TAKEOUT),
+    ("feeds.export_opml", M_EXPORT_OPML),
+    ("feeds.find_podcast", M_FEED_SEARCH),
+    ("feeds.detect_page", M_DETECT_PAGE),
+    ("feeds.podcast_archive", M_PODCAST_ARCHIVE),
+    ("feeds.video_search", M_VIDEO_SEARCH),
+    ("media.open_url", M_OPEN_MEDIA),
+    ("article.open_url", M_OPEN_ARTICLE),
+    ("article.open_browser", M_OPEN_BROWSER),
+    ("article.copy_link", M_COPY_URL),
+    ("article.copy_media_link", M_COPY_MEDIA),
+    ("article.copy_text", M_COPY_TEXT),
+    ("article.toggle_read", M_TOGGLE_READ),
+    ("article.toggle_favorite", M_FAVORITE),
+    ("article.delete", M_DELETE_ARTICLE),
+    ("article.download", M_DOWNLOAD),
+    ("article.download_as", M_DOWNLOAD_AS),
+    ("article.toggle_queue", M_QUEUE_TOGGLE),
+    ("article.view_description", M_VIEW_DESC),
+    ("view.toggle_search", M_TOGGLE_SEARCH),
+    ("view.rich_view", M_RICH_VIEW),
+    ("filter.read_all", M_FILTER_ALL),
+    ("filter.read_unread", M_FILTER_UNREAD),
+    ("filter.read_read", M_FILTER_READ),
+    ("filter.media_all", M_MEDIA_ALL),
+    ("filter.media_with", M_MEDIA_WITH),
+    ("filter.media_without", M_MEDIA_WITHOUT),
+    ("sort.date", M_SORT_DATE),
+    ("sort.name", M_SORT_NAME),
+    ("sort.author", M_SORT_AUTHOR),
+    ("sort.description", M_SORT_DESC),
+    ("sort.feed", M_SORT_FEED),
+    ("sort.status", M_SORT_STATUS),
+    ("sort.ascending", M_SORT_DIR),
+    ("queue.open", M_QUEUE_OPEN),
+    ("queue.next", M_QUEUE_NEXT),
+    ("queue.prev", M_QUEUE_PREV),
+    ("tools.filter_rules", M_FILTER_RULES),
+    ("tools.backup_data", M_BACKUP),
+    ("tools.restore_data", M_RESTORE),
+    ("tools.persistent_search", M_PERSISTENT),
+    ("tools.keyboard_shortcuts", M_KEYS),
+    ("tools.settings", M_SETTINGS),
+    ("tools.check_updates", M_UPDATE),
+    ("tools.import_site_cookies", M_IMPORT_COOKIES),
+    ("tools.youtube_account", M_YOUTUBE_ACCOUNT),
+    ("tools.announce_unread", M_ANNOUNCE_UNREAD),
+    ("player.equalizer", M_EQUALIZER),
+    ("help.user_guide", M_HELP),
+    ("help.view_changelog", M_CHANGELOG),
+];
+
 /// Route remappable commands through the same actions as native menus.
 fn shortcut_menu_id(command: &str) -> Option<i32> {
-    Some(match command {
-        "feeds.add" => M_ADD_FEED,
-        "feeds.remove" => M_REMOVE_FEED,
-        "feeds.refresh_all" => M_REFRESH,
-        "feeds.stop_refresh" => M_STOP_REFRESH,
-        "feeds.refresh_selected" => M_REFRESH_FEED,
-        "feeds.edit_selected" => M_EDIT_SELECTED,
-        "feeds.mark_all_read" => M_MARKALL,
-        "feeds.view_errors" => M_FEED_ERRORS,
-        "feeds.copy_url" => M_COPY_FEED_URL,
-        "feeds.add_category" => M_ADD_CAT,
-        "feeds.remove_category" => M_DEL_CAT,
-        "feeds.import_opml" => M_IMPORT_OPML,
-        "feeds.import_youtube_takeout" => M_TAKEOUT,
-        "feeds.export_opml" => M_EXPORT_OPML,
-        "feeds.find_podcast" => M_FEED_SEARCH,
-        "feeds.detect_page" => M_DETECT_PAGE,
-        "feeds.podcast_archive" => M_PODCAST_ARCHIVE,
-        "feeds.video_search" => M_VIDEO_SEARCH,
-        "media.open_url" => M_OPEN_MEDIA,
-        "article.open_url" => M_OPEN_ARTICLE,
-        "article.open_browser" => M_OPEN_BROWSER,
-        "article.copy_link" => M_COPY_URL,
-        "article.copy_media_link" => M_COPY_MEDIA,
-        "article.copy_text" => M_COPY_TEXT,
-        "article.toggle_read" => M_TOGGLE_READ,
-        "article.toggle_favorite" => M_FAVORITE,
-        "article.delete" => M_DELETE_ARTICLE,
-        "article.download" => M_DOWNLOAD,
-        "article.download_as" => M_DOWNLOAD_AS,
-        "article.toggle_queue" => M_QUEUE_TOGGLE,
-        "article.view_description" => M_VIEW_DESC,
-        "view.toggle_search" => M_TOGGLE_SEARCH,
-        "view.rich_view" => M_RICH_VIEW,
-        "filter.read_all" => M_FILTER_ALL,
-        "filter.read_unread" => M_FILTER_UNREAD,
-        "filter.read_read" => M_FILTER_READ,
-        "filter.media_all" => M_MEDIA_ALL,
-        "filter.media_with" => M_MEDIA_WITH,
-        "filter.media_without" => M_MEDIA_WITHOUT,
-        "sort.date" => M_SORT_DATE,
-        "sort.name" => M_SORT_NAME,
-        "sort.author" => M_SORT_AUTHOR,
-        "sort.description" => M_SORT_DESC,
-        "sort.feed" => M_SORT_FEED,
-        "sort.status" => M_SORT_STATUS,
-        "sort.ascending" => M_SORT_DIR,
-        "queue.open" => M_QUEUE_OPEN,
-        "queue.next" => M_QUEUE_NEXT,
-        "queue.prev" => M_QUEUE_PREV,
-        "tools.filter_rules" => M_FILTER_RULES,
-        "tools.backup_data" => M_BACKUP,
-        "tools.restore_data" => M_RESTORE,
-        "tools.persistent_search" => M_PERSISTENT,
-        "tools.keyboard_shortcuts" => M_KEYS,
-        "tools.settings" => M_SETTINGS,
-        "tools.check_updates" => M_UPDATE,
-        "tools.import_site_cookies" => M_IMPORT_COOKIES,
-        "tools.youtube_account" => M_YOUTUBE_ACCOUNT,
-        "tools.announce_unread" => M_ANNOUNCE_UNREAD,
-        "player.equalizer" => M_EQUALIZER,
-        "help.user_guide" => M_HELP,
-        "help.view_changelog" => M_CHANGELOG,
+    SHORTCUT_MENU_IDS
+        .iter()
+        .find(|(c, _)| *c == command)
+        .map(|(_, id)| *id)
+}
+
+/// The shortcut command a native menu item runs, if it is
+/// registry-backed.
+fn command_for_menu_id(id: i32) -> Option<&'static str> {
+    SHORTCUT_MENU_IDS
+        .iter()
+        .find(|(_, mid)| *mid == id)
+        .map(|(c, _)| *c)
+}
+
+/// Guide section for a fixed menu item id (context-sensitive
+/// F1, Python `gui/help_context.py`). Registry-backed items
+/// answer through the shared table above and core's command
+/// topics; every other fixed id the menu bar, the context
+/// menus and the tray build is mapped here, including the wx
+/// stock Edit ids and the generated Chapter Links range.
+/// Resolving by id is what makes the path locale-independent
+/// and immune to dynamic labels ("Delete 12 Articles", live
+/// shortcut suffixes); shown labels are only the fallback for
+/// id-less submenu titles (core `topic_for_menu_label`).
+fn topic_for_menu_id(id: i32) -> Option<&'static str> {
+    use blindrss_core::help_topics::topic_for_command;
+    if (M_CHAPTER_LINK_BASE..M_CHAPTER_LINK_BASE + M_CHAPTER_LINK_COUNT).contains(&id) {
+        return Some("chapters");
+    }
+    if let Some(command) = command_for_menu_id(id) {
+        return Some(topic_for_command(command));
+    }
+    Some(match id {
+        // wx stock Edit items (5031 cut, 5032 copy, 5033
+        // paste, 5037 select all), as Python registers them.
+        5031 | 5032 | 5033 | 5037 => "clipboard",
+        M_EXIT => "main-window",
+        M_SYNC => "providers",
+        M_EDIT_FEED | M_FEED_PROPS | M_RESET_TITLE => "feed-properties",
+        M_SET_CAT | M_EDIT_CAT => "category-properties",
+        M_NEW_SF | M_EDIT_SF | M_DEL_SF => "smart-folders",
+        M_ARCHIVE | M_HISTORY => "podcast-archive",
+        M_FULLTEXT => "full-text",
+        M_DELETED => "deleted-articles",
+        M_PLAY | M_DETECT_AUDIO => "player",
+        M_CAST | M_STOP_CAST => "casting",
+        M_FEED_NOTIF => "notifications",
+        M_IMGALT_DEFAULT | M_IMGALT_ALWAYS | M_IMGALT_NEVER => "reading-pane",
+        M_DEL_CAT_FEEDS => "categories",
+        M_SEARCH => "search-field",
+        M_PRUNE => "settings-advanced",
+        M_REPORT_ISSUE | M_ABOUT => "about",
+        M_REFRESH_CAT => "refreshing",
+        M_IMPORT_HERE => "import-opml",
+        M_EXPORT_CAT => "export-opml",
+        M_ADD_SHORTCUTS => "desktop-shortcuts",
+        M_ARTICLE_WINDOW => "article-window",
+        M_TRANSLATE => "translation",
+        M_FIND | M_FIND_NEXT => "reading-pane",
+        M_MARK_READ_SEL | M_MARK_UNREAD_SEL | M_MARKALL_CTX => "read-status",
+        M_QUEUE_ADD_SEL | M_QUEUE_REMOVE_SEL => "play-queue",
+        M_COPY_IMAGE => "clipboard",
+        M_ACTIVATE => "opening-articles",
+        M_PLAYER_SHOW_HIDE => "player",
+        M_PLAYER_PLAY_PAUSE | M_PLAYER_STOP | M_PLAYER_REWIND | M_PLAYER_FF | M_PLAYER_VOL_UP
+        | M_PLAYER_VOL_DOWN | M_PLAYER_SEEK_START => "player-controls",
+        M_SPEED_UP | M_SPEED_DOWN | M_SPEED_RESET => "playback-speed",
+        M_PLAYER_CHAPTERS => "chapters",
+        M_ANNOUNCE_VERSION => "version",
+        // Tray menu (2301 restore, 2302 refresh, 2303 exit,
+        // 2304 unread label, 2305-2311 player transport).
+        2301 | 2303 | 2304 => "tray",
+        2302 => "refreshing",
+        2305 => "player",
+        2306..=2311 => "player-controls",
         _ => return None,
     })
 }
+
+/// Menu-bar titles in bar order, for the open-menu F1
+/// fallback. Python registers six of the seven; Feeds answers
+/// with the feed tree section here rather than nothing.
+#[cfg(target_os = "windows")]
+const MENU_BAR_TOPICS: &[&str] = &[
+    "feed-tree",   // &File
+    "feed-tree",   // Fee&ds
+    "clipboard",   // &Edit
+    "main-window", // &View
+    "player",      // &Player
+    "settings",    // &Tools
+    "help-window", // &Help
+];
 
 /// Render the registry bindings into the main window's menu
 /// labels (Python `_refresh_shortcut_menu_labels`): each
@@ -5837,6 +5947,17 @@ fn main() {
         {
             let hwnd = frame.get_handle() as isize;
             hotkey::install(hwnd, tx.clone());
+            // Context menus are owned by their control, and
+            // Windows sends WM_INITMENUPOPUP / WM_MENUSELECT /
+            // WM_HELP to the OWNER — the frame subclass alone
+            // would never see F1 in a context menu.
+            for owner in [
+                tree.get_handle() as isize,
+                list.get_handle() as isize,
+                reader.get_handle() as isize,
+            ] {
+                hotkey::install_menu_owner(owner);
+            }
             let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
             let accel = cfg
                 .get_str("global_show_hide_hotkey", "Ctrl+Alt+B")
@@ -11226,6 +11347,55 @@ fn main() {
             std::rc::Rc::new(move |accel: &str| d(accel, false))
         });
 
+        // Menu-highlight tracking for context-sensitive F1
+        // (Python gui/help_context.py). wx delivers menu
+        // open/highlight/close on the menu's owner — the frame
+        // for the menu bar, the control for a context menu —
+        // so all four owners feed one context, cleared when
+        // the menu closes. On Windows no key event reaches the
+        // app during a native menu at all, and the WM_HELP
+        // subclass in hotkey.rs (which also knows WHICH
+        // menu-bar menu is open and the shown labels) is the
+        // route that fires; this wx tracking covers platforms
+        // whose menu loop does deliver the key to the char
+        // hook below. Read-only bookkeeping only: mutating a
+        // menu inside its open event wedges the session.
+        let menu_help: Rc<RefCell<blindrss_core::help_topics::MenuHelpContext>> =
+            Rc::new(RefCell::new(Default::default()));
+        {
+            fn track_menu_help<W: WxEvtHandler>(
+                owner: &W,
+                context: &Rc<RefCell<blindrss_core::help_topics::MenuHelpContext>>,
+                open_topic: &'static str,
+            ) {
+                let opened = context.clone();
+                owner.bind_internal(EventType::MENU_OPEN, move |ev| {
+                    ev.skip(true);
+                    opened.borrow_mut().menu_opened(Some(open_topic));
+                });
+                let highlighted = context.clone();
+                owner.bind_internal(EventType::MENU_HIGHLIGHT, move |ev| {
+                    ev.skip(true);
+                    // Fixed command ids are positive; wx auto
+                    // ids (submenu titles, separators) are
+                    // negative and name no command.
+                    let id = ev.get_id();
+                    highlighted
+                        .borrow_mut()
+                        .item_highlighted((id > 0).then_some(id), None);
+                });
+                let closed = context.clone();
+                owner.bind_internal(EventType::MENU_CLOSE, move |ev| {
+                    ev.skip(true);
+                    closed.borrow_mut().menu_closed();
+                });
+            }
+            track_menu_help(&frame, &menu_help, "main-window");
+            track_menu_help(&tree, &menu_help, "context-menus");
+            track_menu_help(&list, &menu_help, "context-menus");
+            track_menu_help(&reader, &menu_help, "context-menus");
+        }
+
         // Keyboard dispatch (PARITY 7.5): a frame-level char hook
         // resolves keys through the shortcut registry (defaults +
         // user overrides), exactly Python's model. Handled keys are
@@ -11243,6 +11413,7 @@ fn main() {
             let h_find_next = act_find_next.clone();
             let h_find_prev = act_find_prev.clone();
             let f1_frame = frame;
+            let f1_menu = menu_help.clone();
             let f1_language = language.clone();
             let f1_tree = tree.get_handle() as usize;
             let f1_list = list.get_handle() as usize;
@@ -11311,7 +11482,16 @@ fn main() {
                         .get_event_object()
                         .map(|w| w.get_handle() as usize)
                         .unwrap_or(0);
-                    let topic = if focused == f1_tree {
+                    // An open menu answers first (Python's
+                    // resolution order): the highlighted
+                    // command's section, else the menu's own.
+                    // The context is cleared on menu close, so
+                    // ordinary F1 still resolves the focused
+                    // control below.
+                    let menu_topic = f1_menu.borrow().resolve(None, None, topic_for_menu_id);
+                    let topic = if let Some(topic) = menu_topic {
+                        topic
+                    } else if focused == f1_tree {
                         "feed-tree"
                     } else if focused == f1_list {
                         "article-list"
@@ -11546,6 +11726,7 @@ fn main() {
         let rx_tick = rx.clone();
         let tx_tick = tx.clone();
         let auto_ft_tick = act_fulltext.clone();
+        let language_tick = language.clone();
         timer.on_tick(move |_| {
             // Deferred half of the Alt+Tab focus restore (see
             // hotkey.rs PENDING_FRAME): wx can settle its default
@@ -11884,6 +12065,24 @@ fn main() {
                                 frame_tick.raise();
                                 hotkey::set_foreground(hwnd);
                             }
+                        }
+                    }
+                    Ok(RefreshMsg::MenuHelp {
+                        context,
+                        named_id,
+                        named_label,
+                    }) => {
+                        // F1 in a native Windows menu: the
+                        // highlighted command's section, else
+                        // the open menu's own (Python
+                        // help_context.resolve_topic). The menu
+                        // was cancelled by the subclass before
+                        // this was queued, so the dialog takes
+                        // focus normally.
+                        if let Some(topic) =
+                            context.resolve(named_id, named_label.as_deref(), topic_for_menu_id)
+                        {
+                            help::show_help_topic(&frame_tick, &language_tick, Some(topic));
                         }
                     }
                     Ok(RefreshMsg::DepsMissing(missing)) => {
@@ -14779,6 +14978,64 @@ mod ui_parity_tests {
             assert!(shortcut_menu_id(id).is_some(), "missing route: {id}");
         }
         assert_eq!(shortcut_menu_id("not.a.command"), None);
+    }
+
+    #[test]
+    fn every_fixed_menu_id_answers_f1_with_a_real_section() {
+        // Context-sensitive F1 in menus (Python
+        // gui/help_context.py): the shared table inverts
+        // exactly, and every fixed id the menu bar, context
+        // menus and tray build resolves to a guide section
+        // that exists — a new menu item without a topic fails
+        // here instead of answering F1 with the generic guide.
+        for (command, id) in SHORTCUT_MENU_IDS {
+            assert_eq!(shortcut_menu_id(command), Some(*id));
+            assert_eq!(command_for_menu_id(*id), Some(*command), "{command}");
+        }
+        let src = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/main.rs"),
+        )
+        .unwrap();
+        let mut checked = 0;
+        for line in src.lines() {
+            let Some(rest) = line.strip_prefix("const M_") else {
+                continue;
+            };
+            let Some((_, value)) = rest.split_once("= ") else {
+                continue;
+            };
+            let Ok(id) = value.trim_end_matches(';').trim().parse::<i32>() else {
+                continue;
+            };
+            if id == M_CHAPTER_LINK_COUNT {
+                continue; // a range length, not an item
+            }
+            let topic =
+                topic_for_menu_id(id).unwrap_or_else(|| panic!("menu id {id} has no help topic"));
+            assert!(
+                blindrss_core::help_topics::is_known_topic(topic),
+                "menu id {id} -> unknown topic {topic}"
+            );
+            checked += 1;
+        }
+        assert!(checked > 100, "only {checked} menu ids scanned");
+        // Spot checks across the surfaces, including the
+        // generated Chapter Links range and the wx stock and
+        // tray ids, and an id that is none of ours.
+        assert_eq!(topic_for_menu_id(M_IMPORT_OPML), Some("import-opml"));
+        assert_eq!(
+            topic_for_menu_id(M_DELETE_ARTICLE),
+            Some("deleted-articles")
+        );
+        assert_eq!(topic_for_menu_id(M_SPEED_UP), Some("playback-speed"));
+        assert_eq!(
+            topic_for_menu_id(M_CHAPTER_LINK_BASE + 37),
+            Some("chapters")
+        );
+        assert_eq!(topic_for_menu_id(5032), Some("clipboard"));
+        assert_eq!(topic_for_menu_id(2302), Some("refreshing"));
+        assert_eq!(topic_for_menu_id(9999), None);
+        assert_eq!(topic_for_menu_id(-1), None);
     }
 
     #[test]
