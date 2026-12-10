@@ -6,6 +6,12 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.139
+
+- A self-hosted Miniflux server whose private certificate authority is installed in your operating system trust store now works. BlindRSS was checking Miniflux certificates against its own built-in roots only, so a locally trusted private CA was rejected. Certificate and hostname checking stay fully on, and a failed connection now says what actually failed — certificate, hostname, API key, or the network — and what to check, without ever showing your API key. This is tested against a real private CA on Windows, macOS and Linux: a trusted CA connects, an untrusted CA and a certificate issued for a different name are both refused.
+- On Windows, each new-article notification now opens its own article. Notifications used to share one tray balloon, so only the most recent one could be clicked, and the "notifications were suppressed" summary cleared even that. Every notification is now a real Windows notification carrying its own article, in any order, and the summary clears nothing. Automated tests prove the identity, reverse-order and summary behaviour and all three platforms build and test green; the one thing no automated test can do is press Enter on a real Action Center entry with a screen reader, so that click still wants a real Windows check — please report it if a notification opens the wrong article or nothing at all.
+- macOS notifications no longer break on feed titles or previews containing quotes or backslashes. The text is passed to the system as plain text, never as part of a script.
+
 ## 0.1.138
 
 - Android Authority articles no longer interrupt the story with the in-article prompt to set the site as a preferred source in Google Search. The plain reader and Rich View both keep the surrounding article text.
