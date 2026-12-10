@@ -2952,6 +2952,14 @@ fn topic_for_menu_id(id: i32) -> Option<&'static str> {
         M_SPEED_UP | M_SPEED_DOWN | M_SPEED_RESET => "playback-speed",
         M_PLAYER_CHAPTERS => "chapters",
         M_ANNOUNCE_VERSION => "version",
+        // Player window menus (player.rs PCM_*): the Chapters
+        // menu bar (2960-2963), its popup's open-link/none
+        // items (2964-2965) and the per-chapter jump items
+        // from PCM_CHAPTER_BASE (3000) upward. The overlap
+        // with the Chapter Links range above is harmless:
+        // both answer "chapters".
+        2960..=2965 => "chapters",
+        3000..4000 => "chapters",
         // Tray menu (2301 restore, 2302 refresh, 2303 exit,
         // 2304 unread label, 2305-2311 player transport).
         2301 | 2303 | 2304 => "tray",
@@ -11487,8 +11495,22 @@ fn main() {
                     // command's section, else the menu's own.
                     // The context is cleared on menu close, so
                     // ordinary F1 still resolves the focused
-                    // control below.
-                    let menu_topic = f1_menu.borrow().resolve(None, None, topic_for_menu_id);
+                    // control below. On Windows the menu-mode
+                    // flag is double-checked (Python's
+                    // open_menu_topic guard): a missed close
+                    // must never leave a stale command topic
+                    // answering an ordinary F1, so outside
+                    // menu mode the tracked context is cleared
+                    // instead of consulted. Off Windows there
+                    // is no such flag and the wx close events
+                    // are the only guard.
+                    let menu_topic =
+                        if cfg!(target_os = "windows") && !crate::hotkey::in_native_menu_mode() {
+                            f1_menu.borrow_mut().menu_closed();
+                            None
+                        } else {
+                            f1_menu.borrow().resolve(None, None, topic_for_menu_id)
+                        };
                     let topic = if let Some(topic) = menu_topic {
                         topic
                     } else if focused == f1_tree {
@@ -12078,12 +12100,16 @@ fn main() {
                         // help_context.resolve_topic). The menu
                         // was cancelled by the subclass before
                         // this was queued, so the dialog takes
-                        // focus normally.
-                        if let Some(topic) =
-                            context.resolve(named_id, named_label.as_deref(), topic_for_menu_id)
-                        {
-                            help::show_help_topic(&frame_tick, &language_tick, Some(topic));
-                        }
+                        // focus normally. A press Windows
+                        // delivered as a menu help request
+                        // always opens the guide: if tracking
+                        // missed the whole session, the generic
+                        // guide answers instead of swallowing
+                        // the F1 silently.
+                        let topic = context
+                            .resolve(named_id, named_label.as_deref(), topic_for_menu_id)
+                            .unwrap_or(blindrss_core::help_topics::DEFAULT_TOPIC);
+                        help::show_help_topic(&frame_tick, &language_tick, Some(topic));
                     }
                     Ok(RefreshMsg::DepsMissing(missing)) => {
                         // Missing tools resolve automatically —
@@ -15034,6 +15060,12 @@ mod ui_parity_tests {
         );
         assert_eq!(topic_for_menu_id(5032), Some("clipboard"));
         assert_eq!(topic_for_menu_id(2302), Some("refreshing"));
+        // Player window menus (player.rs PCM_*): Chapters
+        // menu-bar items, the popup items and jump items.
+        assert_eq!(topic_for_menu_id(2961), Some("chapters"));
+        assert_eq!(topic_for_menu_id(2964), Some("chapters"));
+        assert_eq!(topic_for_menu_id(3000), Some("chapters"));
+        assert_eq!(topic_for_menu_id(3999), Some("chapters"));
         assert_eq!(topic_for_menu_id(9999), None);
         assert_eq!(topic_for_menu_id(-1), None);
     }

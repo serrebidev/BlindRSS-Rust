@@ -445,14 +445,15 @@ impl MenuHelpContext {
     /// A menu opened. `topic` is the menu's own section when
     /// the caller could identify it; `None` (a nested submenu)
     /// keeps the parent menu's fallback rather than erasing
-    /// it. A freshly identified menu starts with nothing
-    /// highlighted.
+    /// it. A freshly identified menu always starts with
+    /// nothing highlighted: opening is what precedes the first
+    /// highlight, so a highlight still present here belongs to
+    /// an earlier session whose close was missed and must not
+    /// answer F1 in this menu (the same-topic case included).
     pub fn menu_opened(&mut self, topic: Option<&'static str>) {
         if let Some(topic) = topic {
-            if self.open_topic != Some(topic) {
-                self.highlighted_id = None;
-                self.highlighted_label = None;
-            }
+            self.highlighted_id = None;
+            self.highlighted_label = None;
             self.open_topic = Some(normalize(topic));
         }
     }
@@ -596,5 +597,41 @@ mod menu_help_tests {
         ctx.item_highlighted(Some(2102), None);
         ctx.menu_opened(Some("settings"));
         assert_eq!(ctx.resolve(None, None, by_id), Some("settings"));
+    }
+
+    #[test]
+    fn reopening_the_same_menu_clears_a_stale_highlight() {
+        // Audit fix: a missed close (menu cancelled by the app,
+        // Alt+Tab during menu mode) leaves the old highlight in
+        // place. Reopening the SAME menu must still clear it —
+        // opening precedes any highlight in the new session, so
+        // the stale command must never answer F1 there, and the
+        // menu's own section is the fallback until the user
+        // highlights something in this session.
+        let by_id = |id: i32| (id == 2102).then_some("import-opml");
+        let mut ctx = MenuHelpContext::default();
+        ctx.menu_opened(Some("feed-tree"));
+        ctx.item_highlighted(Some(2102), Some("Import OPML".into()));
+        assert_eq!(ctx.resolve(None, None, by_id), Some("import-opml"));
+        ctx.menu_opened(Some("feed-tree"));
+        assert_eq!(ctx.resolve(None, None, by_id), Some("feed-tree"));
+        // Both halves are replaced together in both directions:
+        // an id-only highlight drops the old label, and a
+        // label-only highlight drops the old id.
+        ctx.item_highlighted(Some(2102), Some("Chapter Links".into()));
+        ctx.item_highlighted(Some(2102), None);
+        assert_eq!(ctx.resolve(None, None, by_id), Some("import-opml"));
+        assert_eq!(
+            ctx.resolve(None, None, |_| -> Option<&'static str> { None }),
+            Some("feed-tree")
+        );
+        assert_eq!(
+            ctx.resolve(None, Some("Chapter Links"), |_| -> Option<&'static str> {
+                None
+            }),
+            Some("chapters")
+        );
+        ctx.item_highlighted(None, Some("Chapter Links".into()));
+        assert_eq!(ctx.resolve(None, None, by_id), Some("chapters"));
     }
 }

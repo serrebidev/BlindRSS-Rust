@@ -54,6 +54,33 @@ mod imp {
     type GetMenuFn = unsafe extern "system" fn(isize) -> isize;
     type GetSubMenuFn = unsafe extern "system" fn(isize, i32) -> isize;
     type GetMenuStringWFn = unsafe extern "system" fn(isize, u32, *mut u16, i32, u32) -> i32;
+    type GetWindowLongPtrWFn = unsafe extern "system" fn(isize, i32) -> isize;
+    type GetGuiThreadInfoFn = unsafe extern "system" fn(u32, *mut GuiThreadInfo) -> i32;
+
+    /// GUI_INMENUMODE in `GuiThreadInfo.flags`: the thread is
+    /// running a menu's own modal loop (Python
+    /// `help_context._in_native_menu_mode`).
+    const GUI_INMENUMODE: u32 = 0x0004;
+
+    /// Win32 GUI_THREADINFO. Handles are HWNDs; the caret rect
+    /// is a RECT of four LONGs.
+    #[repr(C)]
+    #[allow(dead_code)] // only flags is read; the rest is layout
+    struct GuiThreadInfo {
+        cb_size: u32,
+        flags: u32,
+        hwnd_active: isize,
+        hwnd_focus: isize,
+        hwnd_capture: isize,
+        hwnd_menu_owner: isize,
+        hwnd_move_size: isize,
+        hwnd_caret: isize,
+        rect_caret: [i32; 4],
+    }
+
+    fn gui_flags_in_menu_mode(flags: u32) -> bool {
+        flags & GUI_INMENUMODE != 0
+    }
 
     fn wide(s: &str) -> Vec<u16> {
         s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -248,6 +275,14 @@ mod imp {
                     }
                     return false;
                 }
+                // Highlight is the first sign of a menu whose
+                // WM_INITMENUPOPUP was not delivered (popup
+                // menus reached through other paths): seed the
+                // context-menu fallback so an F1 with nothing
+                // resolvable still answers for the menu.
+                if !context.is_open() {
+                    context.menu_opened(Some("context-menus"));
+                }
                 if flags & MF_SEPARATOR != 0 {
                     context.item_highlighted(None, None);
                 } else if flags & MF_POPUP != 0 {
@@ -365,19 +400,40 @@ mod imp {
         }
     }
 
+    /// True when this window's current procedure is still our
+    /// subclass. A recreated window can reuse a destroyed
+    /// window's handle; trusting the stale registry entry then
+    /// would leave the new window unsubclassed forever. When
+    /// the export is unavailable, keep the registry answer.
+    fn current_proc_is_subclass(hwnd: isize) -> bool {
+        match user32::<GetWindowLongPtrWFn>("GetWindowLongPtrW") {
+            Some(get_long) => {
+                let current = unsafe { get_long(hwnd, GWLP_WNDPROC) };
+                current == subclass_proc as *const () as isize
+            }
+            None => true,
+        }
+    }
+
     fn subclass(hwnd: isize) {
-        if hwnd == 0
-            || OLD_PROCS
-                .lock()
-                .is_ok_and(|procs| procs.iter().any(|(h, _)| *h == hwnd))
-        {
+        if hwnd == 0 {
             return;
+        }
+        let listed = OLD_PROCS
+            .lock()
+            .is_ok_and(|procs| procs.iter().any(|(h, _)| *h == hwnd));
+        if listed && current_proc_is_subclass(hwnd) {
+            return;
+        }
+        if listed && let Ok(mut procs) = OLD_PROCS.lock() {
+            procs.retain(|(h, _)| *h != hwnd);
         }
         if let Some(set_long) = user32::<SetWindowLongPtrWFn>("SetWindowLongPtrW") {
             let old = unsafe { set_long(hwnd, GWLP_WNDPROC, subclass_proc as *const () as isize) };
             if old != 0
                 && let Ok(mut procs) = OLD_PROCS.lock()
             {
+                procs.retain(|(h, _)| *h != hwnd);
                 procs.push((hwnd, old as usize));
             }
         }
@@ -466,6 +522,31 @@ mod imp {
         true
     }
 
+    /// True while Windows runs its own modal menu loop on
+    /// this thread (Python `help_context._in_native_menu_mode`,
+    /// GUI_INMENUMODE via GetGUIThreadInfo). The wx menu
+    /// tracking in the char hook consults this so a missed
+    /// menu-close event can never let a stale menu topic
+    /// hijack the next ordinary F1: outside menu mode the
+    /// tracked context is cleared instead of consulted.
+    pub fn in_native_menu_mode() -> bool {
+        let Some(get) = user32::<GetGuiThreadInfoFn>("GetGUIThreadInfo") else {
+            return false;
+        };
+        let mut info = GuiThreadInfo {
+            cb_size: std::mem::size_of::<GuiThreadInfo>() as u32,
+            flags: 0,
+            hwnd_active: 0,
+            hwnd_focus: 0,
+            hwnd_capture: 0,
+            hwnd_menu_owner: 0,
+            hwnd_move_size: 0,
+            hwnd_caret: 0,
+            rect_caret: [0; 4],
+        };
+        unsafe { get(0, &mut info) != 0 && gui_flags_in_menu_mode(info.flags) }
+    }
+
     pub fn foreground_is(hwnd: isize) -> bool {
         user32::<GetForegroundWindowFn>("GetForegroundWindow")
             .map(|f| unsafe { f() } == hwnd)
@@ -482,7 +563,9 @@ mod imp {
 
     #[cfg(test)]
     mod tests {
-        use super::{HelpInfo, active_not_mouse};
+        use super::{
+            GUI_INMENUMODE, GuiThreadInfo, HelpInfo, active_not_mouse, gui_flags_in_menu_mode,
+        };
 
         #[test]
         fn helpinfo_matches_the_win32_layout() {
@@ -512,13 +595,35 @@ mod imp {
                 assert!(!active_not_mouse(message));
             }
         }
+
+        #[test]
+        fn gui_thread_info_layout_and_menu_mode_flag() {
+            // GUI_THREADINFO: cbSize + flags, six HWNDs, RECT.
+            // A wrong cbSize makes GetGUIThreadInfo fail and
+            // the menu-mode check would silently read "closed".
+            let word = std::mem::size_of::<isize>();
+            assert_eq!(std::mem::offset_of!(GuiThreadInfo, flags), 4);
+            assert_eq!(
+                std::mem::offset_of!(GuiThreadInfo, hwnd_active),
+                8.max(word)
+            );
+            assert_eq!(
+                std::mem::size_of::<GuiThreadInfo>(),
+                8.max(word) + word * 6 + 16
+            );
+            assert_eq!(GUI_INMENUMODE, 0x0004);
+            assert!(gui_flags_in_menu_mode(GUI_INMENUMODE));
+            assert!(gui_flags_in_menu_mode(GUI_INMENUMODE | 0xffff_0000));
+            assert!(!gui_flags_in_menu_mode(0));
+            assert!(!gui_flags_in_menu_mode(0x0001 | 0x0002 | 0x0008));
+        }
     }
 }
 
 #[cfg(target_os = "windows")]
 pub use imp::{
-    ApplyError, apply, consume_activation_restore, foreground_is, install, install_menu_owner,
-    set_foreground,
+    ApplyError, apply, consume_activation_restore, foreground_is, in_native_menu_mode, install,
+    install_menu_owner, set_foreground,
 };
 
 #[cfg(not(target_os = "windows"))]
@@ -557,3 +662,9 @@ pub fn foreground_is(_hwnd: isize) -> bool {
 #[cfg(not(target_os = "windows"))]
 #[allow(dead_code)]
 pub fn set_foreground(_hwnd: isize) {}
+
+#[cfg(not(target_os = "windows"))]
+#[allow(dead_code)]
+pub fn in_native_menu_mode() -> bool {
+    false
+}
