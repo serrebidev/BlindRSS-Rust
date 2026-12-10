@@ -93,6 +93,29 @@ fn trusted_child(spec: &str) {
     assert!(!error.contains("test-api-key"), "{error}");
 }
 
+/// The current UTC year, enough to date test certificates
+/// without a date crate. Leaf validity must stay inside
+/// Apple's TLS rules (825 days at most, enforced even for a
+/// locally trusted root: a ten-year leaf was rejected on the
+/// macOS runner as "not standards compliant", -67901), so
+/// leaves run from this January to the January after next.
+fn current_year() -> i32 {
+    let days = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs() / 86_400)
+        .unwrap_or(0) as i64;
+    // Civil-from-days (Howard Hinnant's algorithm), year only.
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let year = yoe + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    // The algorithm's year starts in March; January and
+    // February belong to the next civil year.
+    (if doy >= 306 { year + 1 } else { year }) as i32
+}
+
 struct Ca {
     cert: rcgen::Certificate,
     key: rcgen::KeyPair,
@@ -108,8 +131,8 @@ fn make_ca(name: &str) -> Ca {
         rcgen::KeyUsagePurpose::KeyCertSign,
         rcgen::KeyUsagePurpose::CrlSign,
     ];
-    params.not_before = rcgen::date_time_ymd(2024, 1, 1);
-    params.not_after = rcgen::date_time_ymd(2034, 1, 1);
+    params.not_before = rcgen::date_time_ymd(current_year() - 1, 1, 1);
+    params.not_after = rcgen::date_time_ymd(current_year() + 10, 1, 1);
     let key = rcgen::KeyPair::generate().expect("CA key");
     let cert = params.self_signed(&key).expect("CA certificate");
     Ca { cert, key }
@@ -127,8 +150,8 @@ fn serve(ca: &Ca, name: &str) -> u16 {
     params.key_usages = vec![rcgen::KeyUsagePurpose::DigitalSignature];
     params.extended_key_usages = vec![rcgen::ExtendedKeyUsagePurpose::ServerAuth];
     params.use_authority_key_identifier_extension = true;
-    params.not_before = rcgen::date_time_ymd(2024, 1, 1);
-    params.not_after = rcgen::date_time_ymd(2034, 1, 1);
+    params.not_before = rcgen::date_time_ymd(current_year(), 1, 1);
+    params.not_after = rcgen::date_time_ymd(current_year() + 2, 1, 1);
     let key = rcgen::KeyPair::generate().expect("leaf key");
     let leaf = params
         .signed_by(&key, &ca.cert, &ca.key)
