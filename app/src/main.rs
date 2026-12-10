@@ -1454,7 +1454,9 @@ fn notify_desktop(tray: &TaskBarIcon, title: &str, body: &str) {
         let _ = tray;
         // Feed text as argv, never script text (#6).
         let _ = std::process::Command::new("osascript")
-            .args(blindrss_core::notify::osascript_notification_args(title, body))
+            .args(blindrss_core::notify::osascript_notification_args(
+                title, body,
+            ))
             .spawn();
     }
     #[cfg(all(unix, not(target_os = "macos")))]

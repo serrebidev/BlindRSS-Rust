@@ -621,8 +621,8 @@ mod tests {
     fn osascript_args_never_interpolate_feed_text() {
         // #6: quotes, trailing backslashes, and AppleScript
         // syntax in feed text must stay inert argv items.
-        let title = "Feed \\"; do shell script \"id\\";
-        let body = "a\"b\\";
+        let title = r#"Feed \"; do shell script "id\"#;
+        let body = r#"a"b\"#;
         let args = osascript_notification_args(title, body);
         assert_eq!(args.len(), 9);
         assert_eq!(args[6], "--");
