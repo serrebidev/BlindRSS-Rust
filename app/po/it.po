@@ -1192,11 +1192,11 @@ msgstr "&Apri o riproduci"
 
 #: gui/accessibility.py:628 gui/accessibility.py:861
 msgid "Open in &Browser"
-msgstr "Apri nel browser"
+msgstr "Apri nel &browser"
 
 #: gui/accessibility.py:630 gui/accessibility.py:863
 msgid "Copy &Link"
-msgstr "Copia collegamento"
+msgstr "Copia co&llegamento"
 
 #: gui/accessibility.py:631 gui/accessibility.py:864
 msgid "Copy &Text"
@@ -1236,7 +1236,7 @@ msgstr "&Cerca nell'articolo...\tCtrl+F"
 
 #: gui/accessibility.py:642 gui/accessibility.py:879
 msgid "View &History..."
-msgstr "Visualizza cronologia..."
+msgstr "Visualizza crono&logia..."
 
 #: gui/accessibility.py:643 gui/accessibility.py:880
 msgid "View Feed De&scription..."
@@ -1288,7 +1288,7 @@ msgstr "Ricerca &video..."
 
 #: gui/accessibility.py:659 gui/mainframe.py:2502
 msgid "Import Site &Cookies..."
-msgstr "Importa cookie del sito..."
+msgstr "Importa &cookie del sito..."
 
 #: gui/accessibility.py:660 gui/mainframe.py:2530
 msgid "&Tools"
@@ -1328,11 +1328,11 @@ msgstr "Trova"
 
 #: gui/accessibility.py:867
 msgid "Remove from &Favorites"
-msgstr "Rimuovi dai preferiti"
+msgstr "Rimuovi dai &preferiti"
 
 #: gui/accessibility.py:867
 msgid "Add to &Favorites"
-msgstr "Aggiungi ai preferiti"
+msgstr "Aggiungi ai &preferiti"
 
 #: gui/accessibility.py:878
 msgid "&Find in Article..."
@@ -1448,7 +1448,7 @@ msgstr "Descrizione feed"
 
 #: gui/accessibility.py:872
 msgid "&Restore"
-msgstr "Ripristina"
+msgstr "&Ripristina"
 
 #: gui/accessibility.py:874
 msgid "&Delete"
@@ -5328,7 +5328,7 @@ msgstr "Apri la finestra del browser compatibile con VoiceOver"
 
 #: gui/mainframe.py:2373
 msgid "Show/Hide &Player"
-msgstr "Mostra/nascondi lettore"
+msgstr "Mostra/nascondi &lettore"
 
 #: gui/mainframe.py:2374 gui/mainframe.py:2413
 msgid "Show or hide the media player window"

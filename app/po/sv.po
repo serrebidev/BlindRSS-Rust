@@ -1179,11 +1179,11 @@ msgstr "Öppna eller s&pela upp"
 
 #: gui/accessibility.py:628 gui/accessibility.py:861
 msgid "Open in &Browser"
-msgstr "Öppna i webbläsare"
+msgstr "Öppna i &webbläsare"
 
 #: gui/accessibility.py:630 gui/accessibility.py:863
 msgid "Copy &Link"
-msgstr "Kopiera länk"
+msgstr "Kopiera &länk"
 
 #: gui/accessibility.py:631 gui/accessibility.py:864
 msgid "Copy &Text"
@@ -1223,7 +1223,7 @@ msgstr "&Sök i artikeln...\tCtrl+F"
 
 #: gui/accessibility.py:642 gui/accessibility.py:879
 msgid "View &History..."
-msgstr "Visa historik..."
+msgstr "V&isa historik..."
 
 #: gui/accessibility.py:643 gui/accessibility.py:880
 msgid "View Feed De&scription..."
@@ -1275,7 +1275,7 @@ msgstr "&Videosökning..."
 
 #: gui/accessibility.py:659 gui/mainframe.py:2502
 msgid "Import Site &Cookies..."
-msgstr "Importera webbplatscookies..."
+msgstr "Importera webbplats&cookies..."
 
 #: gui/accessibility.py:660 gui/mainframe.py:2530
 msgid "&Tools"
@@ -1315,11 +1315,11 @@ msgstr "Sök"
 
 #: gui/accessibility.py:867
 msgid "Remove from &Favorites"
-msgstr "Ta bort från favoriter"
+msgstr "Ta bort från fa&voriter"
 
 #: gui/accessibility.py:867
 msgid "Add to &Favorites"
-msgstr "Lägg till i favoriter"
+msgstr "Lägg till i fa&voriter"
 
 #: gui/accessibility.py:878
 msgid "&Find in Article..."
@@ -1435,7 +1435,7 @@ msgstr "Flödesbeskrivning"
 
 #: gui/accessibility.py:872
 msgid "&Restore"
-msgstr "Återställ"
+msgstr "&Återställ"
 
 #: gui/accessibility.py:874
 msgid "&Delete"
@@ -5281,7 +5281,7 @@ msgstr "Öppna det VoiceOver-vänliga webbläsarfönstret"
 
 #: gui/mainframe.py:2373
 msgid "Show/Hide &Player"
-msgstr "Visa/dölj spelare"
+msgstr "Visa/dölj s&pelare"
 
 #: gui/mainframe.py:2374 gui/mainframe.py:2413
 msgid "Show or hide the media player window"

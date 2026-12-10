@@ -1148,11 +1148,11 @@ msgstr "打开或播放(&O)"
 
 #: gui/accessibility.py:628 gui/accessibility.py:861
 msgid "Open in &Browser"
-msgstr "在浏览器中打开"
+msgstr "在浏览器中打开(&B)"
 
 #: gui/accessibility.py:630 gui/accessibility.py:863
 msgid "Copy &Link"
-msgstr "复制链接"
+msgstr "复制链接(&L)"
 
 #: gui/accessibility.py:631 gui/accessibility.py:864
 msgid "Copy &Text"
@@ -1192,7 +1192,7 @@ msgstr "在文章中搜索(&F)...\tCtrl+F"
 
 #: gui/accessibility.py:642 gui/accessibility.py:879
 msgid "View &History..."
-msgstr "查看历史记录..."
+msgstr "查看历史记录(&H)..."
 
 #: gui/accessibility.py:643 gui/accessibility.py:880
 msgid "View Feed De&scription..."
@@ -1244,7 +1244,7 @@ msgstr "视频搜索(&V)..."
 
 #: gui/accessibility.py:659 gui/mainframe.py:2502
 msgid "Import Site &Cookies..."
-msgstr "导入网站 Cookie..."
+msgstr "导入网站 Cookie(&C)..."
 
 #: gui/accessibility.py:660 gui/mainframe.py:2530
 msgid "&Tools"
@@ -1284,11 +1284,11 @@ msgstr "查找"
 
 #: gui/accessibility.py:867
 msgid "Remove from &Favorites"
-msgstr "从收藏中移除"
+msgstr "从收藏中移除(&A)"
 
 #: gui/accessibility.py:867
 msgid "Add to &Favorites"
-msgstr "添加到收藏"
+msgstr "添加到收藏(&A)"
 
 #: gui/accessibility.py:878
 msgid "&Find in Article..."
@@ -1402,7 +1402,7 @@ msgstr "订阅源描述"
 
 #: gui/accessibility.py:872
 msgid "&Restore"
-msgstr "还原"
+msgstr "还原(&R)"
 
 #: gui/accessibility.py:874
 msgid "&Delete"
@@ -5182,7 +5182,7 @@ msgstr "打开 VoiceOver 友好型浏览器窗口"
 
 #: gui/mainframe.py:2373
 msgid "Show/Hide &Player"
-msgstr "显示/隐藏播放器"
+msgstr "显示/隐藏播放器(&P)"
 
 #: gui/mainframe.py:2374 gui/mainframe.py:2413
 msgid "Show or hide the media player window"

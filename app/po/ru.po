@@ -2074,7 +2074,7 @@ msgstr "Статья"
 
 #: gui/article_window.py:62
 msgid "Show in &HTML view"
-msgstr "Показывать в HTML-представлении"
+msgstr "Показывать в &HTML-представлении"
 
 #: gui/article_window.py:158
 msgid "The HTML view is not available on this system; showing plain text."
@@ -6261,7 +6261,7 @@ msgstr "Откройте окно браузера, удобное для VoiceO
 
 #: gui/mainframe.py:2457
 msgid "Show/Hide &Player"
-msgstr "Показать/скрыть проигрыватель"
+msgstr "Показать/скрыть про&игрыватель"
 
 #: gui/mainframe.py:2458 gui/mainframe.py:2497
 msgid "Show or hide the media player window"
