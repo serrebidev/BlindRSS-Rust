@@ -1792,6 +1792,13 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
         .build();
     let menu_bar = MenuBar::builder().append(chapter_menu, "&Chapters").build();
     frame.set_menu_bar(menu_bar);
+    // Menu-highlight F1 help (main window slice #5): the
+    // player frame owns its menu bar and its chapter popups,
+    // and Windows sends the menu messages to the owner, so
+    // the frame joins the hotkey subclass (no-op off
+    // Windows). The sender is already installed by the main
+    // window before any session can be created.
+    crate::hotkey::install_menu_owner(frame.get_handle() as isize);
 
     // The window opens in its loading state: skip workers,
     // the resume target and the stream itself all arrive with
