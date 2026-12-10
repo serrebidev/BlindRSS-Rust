@@ -297,6 +297,24 @@ pub enum ViewScope {
     Favorites,
     /// A smart folder's rule matches (folder id).
     Smart(String),
+    /// Tombstone snapshots in `deleted_articles` (Python's
+    /// Deleted Articles view, `deleted:all`): the ordinary
+    /// view pipeline (filters, sort, search, paging) runs over
+    /// the retained snapshot rows instead of `articles`.
+    Deleted,
+}
+
+/// The tree data value of the Deleted Articles view (Python's
+/// shared view id, stored in `last_selected_feed`).
+pub const DELETED_VIEW_ID: &str = "deleted:all";
+
+/// Whether a tree data value names the Deleted Articles view
+/// (Python `_is_deleted_view`: `deleted:all` or any
+/// `deleted:*`). A built-in view, never a feed id: callers
+/// must not route it through feed-scoped operations (hosted
+/// archive refill, Mark All Read scopes, per-feed actions).
+pub fn is_deleted_view_id(view: &str) -> bool {
+    view == DELETED_VIEW_ID || view.starts_with("deleted:")
 }
 
 /// A full article-list view specification: scope, the
@@ -340,16 +358,32 @@ pub fn search_terms(query: &str) -> Vec<String> {
 /// ORDER BY for an `ArticleQuery` (see `articles_view_page`).
 fn view_order(query: &ArticleQuery) -> String {
     let dir = if query.ascending { "ASC" } else { "DESC" };
-    let recency = "COALESCE(a.date, '') DESC, a.id DESC";
+    // Deleted rows live in `deleted_articles`, whose key column
+    // is `article_id`; every other view reads `articles.id`.
+    let id_col = if matches!(query.scope, ViewScope::Deleted) {
+        "a.article_id"
+    } else {
+        "a.id"
+    };
+    let recency = format!("COALESCE(a.date, '') DESC, {id_col} DESC");
+    // Name sort over the DISPLAY title: for Deleted rows that
+    // is the fallback chain the page SELECT applies (title,
+    // then URL, then the placeholder), matching Python sorting
+    // the fallback-titled articles it built.
+    let name_expr = if matches!(query.scope, ViewScope::Deleted) {
+        "COALESCE(NULLIF(TRIM(a.title), ''), NULLIF(TRIM(a.url), ''), '(deleted article)')"
+    } else {
+        "a.title"
+    };
     match query.sort_by.as_str() {
-        "name" => format!("LOWER(TRIM(a.title)) {dir}, {recency}"),
+        "name" => format!("LOWER(TRIM({name_expr})) {dir}, {recency}"),
         "author" => format!("LOWER(TRIM(COALESCE(a.author, ''))) {dir}, {recency}"),
         "description" => format!("LOWER(COALESCE(a.description, '')) {dir}, {recency}"),
         "feed" => format!("LOWER(TRIM(COALESCE(f.title, ''))) {dir}, {recency}"),
         "status" => {
             format!("(CASE WHEN a.is_read THEN 'read' ELSE 'unread' END) {dir}, {recency}")
         }
-        _ => format!("COALESCE(a.date, '') {dir}, a.id {dir}"),
+        _ => format!("COALESCE(a.date, '') {dir}, {id_col} {dir}"),
     }
 }
 
@@ -1067,10 +1101,33 @@ impl Db {
     fn view_page_sql(&self, query: &ArticleQuery) -> rusqlite::Result<(String, Vec<String>)> {
         let (where_sql, values) = self.view_where(query)?;
         let order = view_order(query);
+        // The Deleted view reads tombstone snapshots: the
+        // snapshot body rides along (Python's deleted page
+        // returns it, and the reader shows it without a second
+        // lookup — the row is not in `articles` to look up),
+        // NULL flags degrade to unread/not-favorite as in
+        // `deleted_articles()`, and a snapshot with no title
+        // falls back to its URL, then a placeholder (Python
+        // `_get_deleted_articles_page`).
+        let (cols, from) = if matches!(query.scope, ViewScope::Deleted) {
+            (
+                "a.article_id, a.feed_id, \
+                 COALESCE(NULLIF(TRIM(a.title), ''), NULLIF(TRIM(a.url), ''), \
+                          '(deleted article)'), \
+                 COALESCE(a.url, ''), a.content, a.description, a.date, a.author, \
+                 COALESCE(a.is_read, 0), COALESCE(a.is_favorite, 0), \
+                 a.media_url, a.media_type",
+                "deleted_articles a LEFT JOIN feeds f ON f.id = a.feed_id",
+            )
+        } else {
+            (
+                "a.id, a.feed_id, a.title, a.url, NULL, a.description, a.date, \
+                 a.author, a.is_read, a.is_favorite, a.media_url, a.media_type",
+                "articles a LEFT JOIN feeds f ON f.id = a.feed_id",
+            )
+        };
         let sql = format!(
-            "SELECT a.id, a.feed_id, a.title, a.url, NULL, a.description, a.date, \
-             a.author, a.is_read, a.is_favorite, a.media_url, a.media_type \
-             FROM articles a LEFT JOIN feeds f ON f.id = a.feed_id \
+            "SELECT {cols} FROM {from} \
              WHERE {where_sql} ORDER BY {order} LIMIT ? OFFSET ?"
         );
         Ok((sql, values))
@@ -1095,10 +1152,12 @@ impl Db {
     /// items (Enter)" placeholder from it).
     pub fn articles_view_count(&self, query: &ArticleQuery) -> rusqlite::Result<i64> {
         let (where_sql, values) = self.view_where(query)?;
-        let sql = format!(
-            "SELECT COUNT(*) FROM articles a LEFT JOIN feeds f ON f.id = a.feed_id \
-             WHERE {where_sql}"
-        );
+        let from = if matches!(query.scope, ViewScope::Deleted) {
+            "deleted_articles a LEFT JOIN feeds f ON f.id = a.feed_id"
+        } else {
+            "articles a LEFT JOIN feeds f ON f.id = a.feed_id"
+        };
+        let sql = format!("SELECT COUNT(*) FROM {from} WHERE {where_sql}");
         let mut stmt = self.conn.prepare(&sql)?;
         let params: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as _).collect();
         stmt.query_row(params.as_slice(), |r| r.get(0))
@@ -1126,6 +1185,13 @@ impl Db {
                 }
             }
             ViewScope::Favorites => clauses.push("a.is_favorite = 1".to_string()),
+            ViewScope::Deleted => {
+                // Non-purged tombstone snapshots only; purged
+                // rows keep their identity for refresh
+                // suppression but never show (Python
+                // `list_deleted_articles`).
+                clauses.push("COALESCE(a.purged, 0) = 0".to_string());
+            }
             ViewScope::Smart(folder_id) => {
                 // Smart folders evaluate their rule over full
                 // rows (bodies included); the view then pages
@@ -1162,16 +1228,33 @@ impl Db {
         // Unary `+` keeps the planner off idx_articles_is_read: with
         // most rows unread it fetched them all and sorted (1.5 s on a
         // 56k cache) instead of paging idx_articles_view_order.
-        match query.read_filter {
-            1 => clauses.push("+a.is_read = 0".to_string()),
-            2 => clauses.push("+a.is_read = 1".to_string()),
-            _ => {}
+        // The Deleted view ignores the read filter (Python
+        // `_wrap_view_id_with_filter` never wraps `deleted:` view
+        // ids, and `_read_filter_mode_for_view` returns None for
+        // them): a tombstone's snapshot read flag is history, not
+        // a live filter. The media filter still applies, as
+        // Python's `_apply_media_filter` does.
+        let deleted = matches!(query.scope, ViewScope::Deleted);
+        if !deleted {
+            match query.read_filter {
+                1 => clauses.push("+a.is_read = 0".to_string()),
+                2 => clauses.push("+a.is_read = 1".to_string()),
+                _ => {}
+            }
         }
         match query.media_filter {
             1 => clauses.push("(a.media_url IS NOT NULL AND a.media_url <> '')".to_string()),
             2 => clauses.push("(a.media_url IS NULL OR a.media_url = '')".to_string()),
             _ => {}
         }
+        // Tombstone titles are nullable; COALESCE keeps a
+        // snapshot whose title is NULL matchable on its other
+        // fields instead of dropping its title leg to NULL.
+        let title_expr = if deleted {
+            "COALESCE(a.title, '')"
+        } else {
+            "a.title"
+        };
         for term in &query.search_terms {
             let like = format!(
                 "%{}%",
@@ -1180,20 +1263,19 @@ impl Db {
                     .replace('_', "\\_")
             );
             if query.search_title_only {
-                clauses.push("(a.title LIKE ? ESCAPE '\\')".to_string());
+                clauses.push(format!("({title_expr} LIKE ? ESCAPE '\\')"));
                 values.push(like);
             } else {
                 // Python `_article_search_text`: title, body,
                 // description, author, article URL, media URL
                 // and the feed's title — a term found in ANY of
                 // them counts; EVERY term must count somewhere.
-                clauses.push(
-                    "(a.title LIKE ? ESCAPE '\\' OR a.content LIKE ? ESCAPE '\\' \
-                     OR a.description LIKE ? ESCAPE '\\' OR a.author LIKE ? ESCAPE '\\' \
-                     OR a.url LIKE ? ESCAPE '\\' OR a.media_url LIKE ? ESCAPE '\\' \
-                     OR f.title LIKE ? ESCAPE '\\')"
-                        .to_string(),
-                );
+                clauses.push(format!(
+                    "({title_expr} LIKE ? ESCAPE '\\' OR a.content LIKE ? ESCAPE '\\' \
+                         OR a.description LIKE ? ESCAPE '\\' OR a.author LIKE ? ESCAPE '\\' \
+                         OR a.url LIKE ? ESCAPE '\\' OR a.media_url LIKE ? ESCAPE '\\' \
+                         OR f.title LIKE ? ESCAPE '\\')"
+                ));
                 for _ in 0..7 {
                     values.push(like.clone());
                 }
@@ -3327,33 +3409,39 @@ impl Db {
     /// Restore one feed's tombstone for an article (Python
     /// `restore_deleted_article` with a feed id). Purged
     /// tombstones never restore. On success the tombstone row
-    /// is dropped; on failure nothing changes.
+    /// is dropped; on failure nothing changes. The insert and
+    /// the tombstone delete run in ONE transaction: a failure
+    /// between them (or an article row that already carries
+    /// this id, which the snapshot replaces) can never leave
+    /// the article both live and tombstoned, or half-restored.
     pub fn restore_deleted_article(
         &self,
         feed_id: &str,
         article_id: &str,
     ) -> rusqlite::Result<bool> {
-        let restored = self.conn.execute(
-            "INSERT OR REPLACE INTO articles \
-             (id, feed_id, title, url, content, description, date, author, \
-              is_read, is_favorite, media_url, media_type, chapter_url) \
-             SELECT article_id, feed_id, title, url, content, description, \
-                    date, author, COALESCE(is_read, 0), \
-                    COALESCE(is_favorite, 0), media_url, media_type, \
-                    chapter_url \
-             FROM deleted_articles \
-             WHERE feed_id = ?1 AND article_id = ?2 \
-               AND COALESCE(purged, 0) = 0",
-            params![feed_id, article_id],
-        )?;
-        if restored == 0 {
-            return Ok(false);
-        }
-        self.conn.execute(
-            "DELETE FROM deleted_articles WHERE feed_id = ?1 AND article_id = ?2",
-            params![feed_id, article_id],
-        )?;
-        Ok(true)
+        self.category_txn(|db| {
+            let restored = db.conn.execute(
+                "INSERT OR REPLACE INTO articles \
+                 (id, feed_id, title, url, content, description, date, author, \
+                  is_read, is_favorite, media_url, media_type, chapter_url) \
+                 SELECT article_id, feed_id, title, url, content, description, \
+                        date, author, COALESCE(is_read, 0), \
+                        COALESCE(is_favorite, 0), media_url, media_type, \
+                        chapter_url \
+                 FROM deleted_articles \
+                 WHERE feed_id = ?1 AND article_id = ?2 \
+                   AND COALESCE(purged, 0) = 0",
+                params![feed_id, article_id],
+            )?;
+            if restored == 0 {
+                return Ok(false);
+            }
+            db.conn.execute(
+                "DELETE FROM deleted_articles WHERE feed_id = ?1 AND article_id = ?2",
+                params![feed_id, article_id],
+            )?;
+            Ok(true)
+        })
     }
 
     /// Permanently delete one Deleted-view entry (Python
@@ -3551,6 +3639,11 @@ impl Db {
                 [],
             ),
             Some(v) if v == crate::youtube_account::RECOMMENDATIONS_FEED_ID => Ok(0),
+            // The Deleted view is a built-in view, never a feed
+            // scope: marking it read must not fall through to a
+            // feed-id update for "deleted:all" (tombstone rows
+            // are not articles and carry no live read state).
+            Some(v) if is_deleted_view_id(v) => Ok(0),
             Some(v) => {
                 if let Some(path) = v.strip_prefix("cat:") {
                     return self.mark_category_read(path);
