@@ -6,6 +6,13 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.141
+
+- Chromecast casting now transcodes unsupported video or audio (HEVC, AV1, Opus and similar) to H.264/AAC on the HLS relay instead of failing to play, while compatible media still stream-copies with no quality loss. A receiver that rejects a copied relay is retried once with the transcoded rendition. Automated tests cover codec selection, the retry bound, rendition separation and credential-safe diagnostics on all three platforms; playback on a real Chromecast still wants an owner check, so please report a channel that still will not start.
+- Pressing F1 while a menu command is highlighted now opens that command's help topic — main, context and player menus, including Restore and permanent Delete in the Deleted view — falling back to the menu's own section when nothing is highlighted. Focused-control help and a rebound F1 keep working. The live NVDA menu pass is still owed; please report a command whose F1 opens the wrong section.
+- Deleted Articles is now a view in the feed tree: browse, search, restore and permanently delete tombstoned articles with the ordinary article list, reader and keyboard commands, and a Deleted selection saved by the Python app now lands on the Deleted view instead of All Articles. Restore is one transaction, purged articles stay suppressed on refresh, and the old Deleted dialog remains.
+- Translations: the main menu, context, tray and article-window menus, built-in tree views including Deleted Articles, the Search button and common status messages — including the Deleted view's confirmations and restore/delete reports — now follow the selected interface language in all 15 shipped locales, with mnemonics, accelerators and rebound shortcut suffixes preserved. New strings are translator-review drafts; corrections from native speakers are very welcome, and a non-English screen-reader pass is still owed.
+
 ## 0.1.140
 
 - Full-text recovery no longer shares more than it must. When a page is gated or unreachable, the backup services (Jina reader, Smry, the Wayback Machine) now only ever see the plain public article address — never a password embedded in a link, a signed or session parameter, tracking codes, your cookies for the site, or an address on your own network. Articles whose address carries a private or signed query simply keep the feed text instead. A new check box on the Feeds page of Settings turns these third-party recovery services off entirely if you would rather they were never asked.
