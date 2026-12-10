@@ -195,7 +195,6 @@ fn drain_relay_stderr(
     diag: std::sync::Arc<std::sync::Mutex<String>>,
 ) {
     std::thread::spawn(move || {
-        use std::io::Read as _;
         let mut reader = reader;
         let mut buf = [0u8; 4096];
         loop {
