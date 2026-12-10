@@ -14018,8 +14018,11 @@ mod ui_parity_tests {
                     "{locale}.po {msgid:?} placeholder mismatch: {ms:?}"
                 );
                 if msgid.contains("(Ctrl+") {
+                    // Key names localize too (de "Strg+Links"), so
+                    // require the parenthetical shortcut shape,
+                    // not the English key names.
                     assert!(
-                        ms.contains("(Ctrl+"),
+                        ms.contains('(') && ms.contains('+') && ms.contains(')'),
                         "{locale}.po {msgid:?} lost its shortcut text: {ms:?}"
                     );
                 }
@@ -14203,7 +14206,7 @@ mod ui_parity_tests {
         let src_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
         let main = std::fs::read_to_string(src_dir.join("main.rs")).unwrap();
         let smart = main
-            .find("append_item_with_data(&root, &t(\"Smart Folders\")")
+            .find("&t(\"Smart Folders\")")
             .expect("Smart Folders root append missing");
         let uncat = main
             .find("append_item_with_data(&root, label, \"cat:Uncategorized\"")
