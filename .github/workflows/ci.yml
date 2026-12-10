@@ -10,6 +10,7 @@ on:
     branches: ['**']
     tags-ignore: ['**']
   pull_request:
+  workflow_dispatch:
 
 # A superseded run is wasted wxWidgets build time, so cancel it.
 concurrency:
