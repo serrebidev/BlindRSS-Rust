@@ -1400,10 +1400,10 @@ fn startup_maintenance() {
 /// notification per eligible article with its title, preview
 /// and click payload — never a bare feed count — under the
 /// shared per-refresh cap, with an honest suppressed-count
-/// summary. `pending` receives each shown notification's
-/// payload in show order; the balloon surface displays one
-/// notification at a time (each show replaces the previous),
-/// so the payload a click can reach is the latest one stored.
+/// summary. Each shown notification keeps its own
+/// activation target in the notification center (#6), so a
+/// click opens exactly the article that notification named,
+/// in any order.
 /// The tray icon bitmap (a plain orange square), rebuilt
 /// on demand so the drain tick can re-set the icon when
 /// only its tooltip text changes.
@@ -1415,11 +1415,150 @@ fn tray_icon_bitmap() -> Option<Bitmap> {
     Bitmap::from_rgba(&rgba, 32, 32)
 }
 
+/// Live desktop notifications and their activation targets
+/// (#6, Python's `_active_notifications` +
+/// `_notification_payloads`): core's registry keys every
+/// payload by its own identity, and on Windows the platform
+/// notification object for each identity is kept alive here
+/// until the registry cap evicts it, exactly as Python keeps
+/// its wx NotificationMessage objects so Windows retains
+/// interactive Action Center entries. `activate` is filled
+/// once the article activation action exists. Only Windows
+/// has click routing today, so the registry and action are
+/// carried but unread elsewhere.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+struct NotificationCenter {
+    pending: blindrss_core::notify::PendingNotifications,
+    activate: Option<Rc<dyn Fn(blindrss_core::notify::ActivationPayload)>>,
+    #[cfg(target_os = "windows")]
+    shown: Vec<(u64, NotificationMessage)>,
+}
+
+impl NotificationCenter {
+    fn new() -> Self {
+        NotificationCenter {
+            pending: blindrss_core::notify::PendingNotifications::new(),
+            activate: None,
+            #[cfg(target_os = "windows")]
+            shown: Vec::new(),
+        }
+    }
+}
+
+/// Python's `ACTIONABLE_NOTIFICATION_TIMEOUT_SECONDS`: a
+/// long, finite timeout for notifications that carry an
+/// article, because on some backends a never-timeout is
+/// treated as immediate dismissal.
+#[cfg(target_os = "windows")]
+const ACTIONABLE_NOTIFICATION_TIMEOUT_SECONDS: i32 = 25;
+
+/// Activate the article bound to one notification identity.
+/// The payload is only consumed when an activation action
+/// exists to run it.
+#[cfg(target_os = "windows")]
+fn activate_pending_notification(center: &Rc<RefCell<NotificationCenter>>, id: u64) {
+    let (payload, action) = {
+        let mut center = center.borrow_mut();
+        match center.activate.clone() {
+            Some(action) => (center.pending.take(id), Some(action)),
+            None => (None, None),
+        }
+    };
+    if let (Some(payload), Some(action)) = (payload, action) {
+        action(payload);
+    }
+}
+
+/// Show one planned notification. On Windows this is a
+/// native wx NotificationMessage per notification, as in
+/// Python, never the tray balloon: a balloon carries no
+/// identity, shows one notification at a time, and its
+/// click cannot say which article was named. The native
+/// backend is requested explicitly because wxDragon
+/// defaults to a generic custom overlay on Windows, which
+/// is not an Action Center notification a screen reader
+/// can reach. Click and action events are bound to this
+/// notification's own registry identity, so reverse-order
+/// clicks and a payload-free summary behave exactly as
+/// core's registry tests state. MSWUseToasts is deliberately
+/// not called, matching Python: it requires a Start Menu
+/// shortcut carrying an Application User Model ID, which a
+/// portable BlindRSS may not have, and Windows 10 and later
+/// display these native notifications as toasts either way.
+/// If the native notification cannot be created or shown,
+/// the tray balloon still displays the text, display-only,
+/// and that identity's payload is discarded rather than
+/// left for some other click to open by mistake.
+///
+/// macOS and Linux keep their command surfaces, which have
+/// no click routing.
+fn show_planned_notification(
+    tray: &TaskBarIcon,
+    frame: &Frame,
+    center: &Rc<RefCell<NotificationCenter>>,
+    note: &blindrss_core::notify::PlannedNotification,
+) {
+    #[cfg(target_os = "windows")]
+    {
+        let actionable = note.payload.is_some();
+        let (id, evicted) = center.borrow_mut().pending.register(note.payload.clone());
+        if !evicted.is_empty() {
+            center
+                .borrow_mut()
+                .shown
+                .retain(|(shown, _)| !evicted.contains(shown));
+        }
+        // Feed text reaches C strings in the wx bindings; a
+        // NUL would make the notification unbuildable.
+        let title = note.title.replace('\0', "");
+        let body = note.body.replace('\0', "");
+        let built = NotificationMessage::builder()
+            .with_title(&title)
+            .with_message(&body)
+            .with_parent(frame)
+            .with_style(NotificationStyle::Information)
+            .with_generic(false)
+            .build();
+        let Ok(notification) = built else {
+            center.borrow_mut().pending.take(id);
+            notify_desktop(tray, &title, &body);
+            return;
+        };
+        if actionable {
+            let click_center = center.clone();
+            let _ = notification.on_click(move |_| {
+                activate_pending_notification(&click_center, id);
+            });
+            let action_center = center.clone();
+            let _ = notification.on_action(move |_| {
+                activate_pending_notification(&action_center, id);
+            });
+        }
+        let timeout = if actionable {
+            ACTIONABLE_NOTIFICATION_TIMEOUT_SECONDS
+        } else {
+            TIMEOUT_AUTO
+        };
+        if notification.show(timeout) {
+            center.borrow_mut().shown.push((id, notification));
+        } else {
+            center.borrow_mut().pending.take(id);
+            notify_desktop(tray, &title, &body);
+        }
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        let _ = (frame, center);
+        notify_desktop(tray, &note.title, &note.body);
+    }
+}
+
 fn refresh_side_effects(
     tray: &TaskBarIcon,
+    frame: &Frame,
     batches: &[blindrss_core::notify::FeedBatch],
     failed: bool,
-    pending: &std::cell::RefCell<Option<blindrss_core::notify::ActivationPayload>>,
+    center: &Rc<RefCell<NotificationCenter>>,
 ) {
     let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
     if cfg.get_bool("sounds_enabled", true) {
@@ -1432,12 +1571,12 @@ fn refresh_side_effects(
     }
     let plan = blindrss_core::notify::plan_notifications(&cfg, batches);
     for note in &plan.notifications {
-        notify_desktop(tray, &note.title, &note.body);
-        *pending.borrow_mut() = note.payload.clone();
+        show_planned_notification(tray, frame, center, note);
     }
     if let Some(summary) = &plan.summary {
-        notify_desktop(tray, &summary.title, &summary.body);
-        *pending.borrow_mut() = None;
+        // Its own payload-free notification: it clears no
+        // article target (#6).
+        show_planned_notification(tray, frame, center, summary);
     }
 }
 
@@ -4776,15 +4915,12 @@ fn main() {
         type ActionSlot = Rc<RefCell<Option<Rc<dyn Fn()>>>>;
         let tray_refresh_slot: ActionSlot = Rc::new(RefCell::new(None));
         let tray_play_slot: ActionSlot = Rc::new(RefCell::new(None));
-        let notify_activate_slot: ActionSlot = Rc::new(RefCell::new(None));
-        // The latest shown notification's click payload
-        // (Audit 8 B09): refresh_side_effects stores each
-        // shown notification's payload here in show order; a
-        // balloon click runs the activation action (filled
-        // once activate_article exists), which resolves the
-        // payload and opens the article normally.
-        let notify_payload: Rc<RefCell<Option<blindrss_core::notify::ActivationPayload>>> =
-            Rc::new(RefCell::new(None));
+        // Every shown notification's own activation target
+        // (#6): refresh_side_effects registers each one here,
+        // and a notification click runs the activation action
+        // (filled once activate_article exists) with exactly
+        // that notification's payload.
+        let notification_center = Rc::new(RefCell::new(NotificationCenter::new()));
         let quit_flag = Rc::new(std::cell::Cell::new(false));
         {
             // wx has no taskbar mouse events on macOS; the tray
@@ -4796,20 +4932,6 @@ fn main() {
                     frame_tray.iconize(false);
                     frame_tray.show(true);
                     frame_tray.raise();
-                });
-            }
-        }
-        {
-            // Balloon click (Windows, Audit 8 B09): activate
-            // the article the current balloon names, through
-            // the slot filled once the real action exists.
-            #[cfg(target_os = "windows")]
-            {
-                let slot = notify_activate_slot.clone();
-                tray.on_balloon_click(move |_| {
-                    if let Some(action) = slot.borrow().as_ref() {
-                        action();
-                    }
                 });
             }
         }
@@ -7327,8 +7449,9 @@ fn main() {
             }
         });
         // Notification activation (Audit 8 B09, Python's
-        // `_handle_notification_activation`): a balloon click
-        // resolves the stored payload — the current list
+        // `_handle_notification_activation`): a notification
+        // click resolves that notification's own payload
+        // (#6) — the current list
         // first, then the store, then the payload itself —
         // and opens the article through the same activation
         // core as Enter in the article list; an unresolvable
@@ -7336,30 +7459,28 @@ fn main() {
         {
             let state_na = state.clone();
             let frame_na = frame;
-            let payload_na = notify_payload.clone();
             let activate_na = activate_article.clone();
-            *notify_activate_slot.borrow_mut() = Some(Rc::new(move || {
-                let Some(payload) = payload_na.borrow_mut().take() else {
-                    return;
-                };
-                let article = {
-                    let st = state_na.borrow();
-                    blindrss_core::notify::resolve_payload_article(
-                        &payload,
-                        &st.articles,
-                        st.db.as_ref(),
-                    )
-                };
-                match article {
-                    Some(article) => activate_na(article),
-                    None => {
-                        let url = payload.url.trim();
-                        if !url.is_empty() {
-                            open_article_link(&frame_na, url);
+            notification_center.borrow_mut().activate = Some(Rc::new(
+                move |payload: blindrss_core::notify::ActivationPayload| {
+                    let article = {
+                        let st = state_na.borrow();
+                        blindrss_core::notify::resolve_payload_article(
+                            &payload,
+                            &st.articles,
+                            st.db.as_ref(),
+                        )
+                    };
+                    match article {
+                        Some(article) => activate_na(article),
+                        None => {
+                            let url = payload.url.trim();
+                            if !url.is_empty() {
+                                open_article_link(&frame_na, url);
+                            }
                         }
                     }
-                }
-            }));
+                },
+            ));
         }
         let act_activate: Rc<dyn Fn()> = {
             let state_aa = state.clone();
@@ -11414,7 +11535,7 @@ fn main() {
 
         let timer = Box::leak(Box::new(Timer::new(&frame)));
         let tray_menu_tick = tray_menu.clone();
-        let notify_payload_tick = notify_payload.clone();
+        let notification_center_tick = notification_center.clone();
         let tray_unread_last = Rc::new(std::cell::Cell::new(tray_unread0));
         let tray_split_last = Rc::new(std::cell::Cell::new(tray_split0));
         let tray_unread_ticks = std::cell::Cell::new(0u32);
@@ -11915,7 +12036,7 @@ fn main() {
                             Ok(msg) => {
                                 frame_tick.set_status_text(&msg, 0);
                                 announce("general", &msg);
-                                refresh_side_effects(&tray, &[], false, &notify_payload_tick);
+                                refresh_side_effects(&tray, &frame_tick, &[], false, &notification_center_tick);
                             }
                             Err(e) => frame_tick.set_status_text(&format!("Provider: {e}"), 0),
                         }
@@ -12718,7 +12839,7 @@ fn main() {
                 // above): only a surface that held focus and
                 // lost it through the rebuild is restored.
                 restore_surface(focused, &tree, &list, &reader, &search_tick);
-                refresh_side_effects(&tray, &new_batches, failed, &notify_payload_tick);
+                refresh_side_effects(&tray, &frame_tick, &new_batches, failed, &notification_center_tick);
                 // Podcast archive (gap 6): every refresh has
                 // committed, so queue the due feeds' archive
                 // scans — Python claims and queues only after

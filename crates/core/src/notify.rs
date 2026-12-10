@@ -19,6 +19,7 @@
 
 use crate::config::Config;
 use crate::db::{Article, Db};
+use std::collections::VecDeque;
 
 /// One new article as a notification candidate (Python's
 /// per-article summary dict from
@@ -84,6 +85,93 @@ pub struct ActivationPayload {
     pub feed_id: String,
     pub media_url: String,
     pub media_type: String,
+}
+
+/// How many shown notifications keep a live activation
+/// target (Python's `_active_notifications` deque,
+/// `maxlen=500`): enough that a refresh burst stays
+/// clickable in the Action Center, bounded so a long
+/// session cannot accumulate notification objects forever.
+pub const MAX_PENDING_NOTIFICATIONS: usize = 500;
+
+/// Per-notification activation targets (#6). Every shown
+/// notification registers under its own identity, so a
+/// click resolves exactly the article that notification
+/// named — in any order, and however many notifications
+/// (including a payload-free overflow summary) were shown
+/// after it. The single latest-payload slot this replaces
+/// lost every earlier target, and the summary cleared
+/// even the latest one.
+///
+/// Entries stay until the [`MAX_PENDING_NOTIFICATIONS`]
+/// cap evicts the oldest: dismissal is deliberately not
+/// pruning, as in Python, because a timed-out Windows
+/// notification can still sit in the Action Center and be
+/// activated from there. Taking a payload empties only
+/// that entry, so a second click on the same notification
+/// opens nothing and the entry is still reported when the
+/// cap evicts it (the app drops the platform object then).
+#[derive(Debug)]
+pub struct PendingNotifications {
+    next_id: u64,
+    entries: VecDeque<(u64, Option<ActivationPayload>)>,
+    cap: usize,
+}
+
+impl Default for PendingNotifications {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl PendingNotifications {
+    pub fn new() -> Self {
+        Self::with_cap(MAX_PENDING_NOTIFICATIONS)
+    }
+
+    fn with_cap(cap: usize) -> Self {
+        PendingNotifications {
+            next_id: 1,
+            entries: VecDeque::new(),
+            cap: cap.max(1),
+        }
+    }
+
+    /// Register one shown notification. Returns its
+    /// identity and the identities the cap evicted, oldest
+    /// first, so the caller can drop those platform
+    /// notification objects.
+    pub fn register(&mut self, payload: Option<ActivationPayload>) -> (u64, Vec<u64>) {
+        let id = self.next_id;
+        self.next_id = self.next_id.wrapping_add(1).max(1);
+        self.entries.push_back((id, payload));
+        let mut evicted = Vec::new();
+        while self.entries.len() > self.cap {
+            if let Some((old, _)) = self.entries.pop_front() {
+                evicted.push(old);
+            }
+        }
+        (id, evicted)
+    }
+
+    /// The payload bound to `id`, consumed so the same
+    /// notification cannot activate twice. `None` for a
+    /// summary or generic notification, an already
+    /// consumed one, or an evicted identity.
+    pub fn take(&mut self, id: u64) -> Option<ActivationPayload> {
+        self.entries
+            .iter_mut()
+            .find(|(entry, _)| *entry == id)
+            .and_then(|(_, payload)| payload.take())
+    }
+
+    pub fn len(&self) -> usize {
+        self.entries.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.entries.is_empty()
+    }
 }
 
 /// One notification to show, in show order.
@@ -633,5 +721,74 @@ mod tests {
             assert!(!script.contains(body));
             assert!(!script.contains("do shell script"));
         }
+    }
+    fn payload(id: &str) -> ActivationPayload {
+        ActivationPayload {
+            article_id: id.to_string(),
+            title: format!("Article {id}"),
+            url: format!("https://example.test/{id}"),
+            feed_id: "feed".to_string(),
+            media_url: String::new(),
+            media_type: String::new(),
+        }
+    }
+
+    #[test]
+    fn reverse_order_clicks_open_the_exact_article() {
+        // #6 acceptance: two notifications shown in order,
+        // clicked in reverse, resolve their own article
+        // both times.
+        let mut pending = PendingNotifications::new();
+        let (first, evicted) = pending.register(Some(payload("a")));
+        assert!(evicted.is_empty());
+        let (second, _) = pending.register(Some(payload("b")));
+        assert_ne!(first, second);
+        assert_eq!(pending.take(second), Some(payload("b")));
+        assert_eq!(pending.take(first), Some(payload("a")));
+        // A consumed notification cannot activate again,
+        // and an unknown identity resolves nothing.
+        assert_eq!(pending.take(first), None);
+        assert_eq!(pending.take(9999), None);
+    }
+
+    #[test]
+    fn overflow_summary_keeps_other_targets() {
+        // #6 acceptance: the capped summary has its own
+        // payload-free identity and clears nothing — the
+        // exact failure of the old single slot, which the
+        // summary set to None.
+        let mut pending = PendingNotifications::new();
+        let (first, _) = pending.register(Some(payload("a")));
+        let (second, _) = pending.register(Some(payload("b")));
+        let (summary, _) = pending.register(None);
+        assert_eq!(pending.take(summary), None);
+        assert_eq!(pending.take(first), Some(payload("a")));
+        assert_eq!(pending.take(second), Some(payload("b")));
+        // A later refresh replaces nothing either.
+        let (third, _) = pending.register(Some(payload("c")));
+        let (fourth, _) = pending.register(Some(payload("d")));
+        assert_eq!(pending.take(third), Some(payload("c")));
+        assert_eq!(pending.take(fourth), Some(payload("d")));
+    }
+
+    #[test]
+    fn cap_evicts_oldest_and_reports_it() {
+        let mut pending = PendingNotifications::with_cap(3);
+        let (a, _) = pending.register(Some(payload("a")));
+        let (b, _) = pending.register(Some(payload("b")));
+        let (c, _) = pending.register(None);
+        // Clicking b first must not stop b being reported
+        // when the cap reaches it: the app still holds its
+        // platform object.
+        assert_eq!(pending.take(b), Some(payload("b")));
+        let (d, evicted) = pending.register(Some(payload("d")));
+        assert_eq!(evicted, vec![a]);
+        assert_eq!(pending.len(), 3);
+        assert_eq!(pending.take(a), None);
+        let (_, evicted) = pending.register(Some(payload("e")));
+        assert_eq!(evicted, vec![b]);
+        assert_eq!(pending.take(c), None);
+        assert_eq!(pending.take(d), Some(payload("d")));
+        assert!(!pending.is_empty());
     }
 }

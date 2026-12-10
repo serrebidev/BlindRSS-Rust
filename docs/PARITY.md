@@ -6293,6 +6293,32 @@ notifications remain silent (sounds still fire) — unchanged
 from before this task, recorded here rather than papered
 over; Python's hosted providers emit `new_articles` states.
 
+Deviation (1) above is closed (#6, 2026-12-10). Windows
+notifications are now a native wx NotificationMessage per
+notification, as in Python, not the tray balloon: core
+`PendingNotifications` keys every payload by its own
+identity (500 kept, Python's deque cap; dismissal does not
+prune, so Action Center entries stay clickable), the app
+keeps each platform object alive until the cap evicts it,
+and click/action events are bound to that identity. The
+overflow summary is its own payload-free notification and
+clears no article target. wxDragon's generic custom
+overlay is explicitly refused (`with_generic(false)`) —
+it is not an Action Center notification a screen reader
+can reach — and `MSWUseToasts` is not called, matching
+Python, because it requires a Start Menu shortcut with an
+Application User Model ID that a portable install may not
+have. A native notification that cannot be created or
+shown falls back to a display-only tray balloon with its
+payload discarded. Actionable notifications use Python's
+25-second finite timeout. Core tests prove reverse-order
+clicks, the summary keeping other targets, later refreshes
+replacing nothing, and cap eviction; what automated tests
+cannot prove is the interactive Windows click itself
+(Action Center entry to article), which remains a manual
+screen-reader check. Linux and macOS still have no click
+routing.
+
 **B10 (P2) — foreground-right transfer.** `signal_existing`
 now calls `AllowSetForegroundWindow(pid)` with the pid from
 the instance state BEFORE sending the authenticated
