@@ -294,7 +294,10 @@ Python `core/casting.py`, in that order.
   comment-complete info dump legitimately exceeds the cap and
   Python caps nothing there (Audit 8 Task 16). ffmpeg/ffprobe
   install automatically in the background when missing
-  (winget/Homebrew/static-build routes per platform) and are validated
+  (winget/Homebrew/pinned-BtbN routes per platform; the direct
+  downloads are version-pinned and SHA-256-verified before
+  extraction, staged so a bad download never destroys a working
+  install) and are validated
   by running them; the UI reports progress in the status bar instead
   of showing a dead-end dialog (v0.1.27). The managed yt-dlp is
   kept on the nightly channel by `maintain_ytdlp` (24 h

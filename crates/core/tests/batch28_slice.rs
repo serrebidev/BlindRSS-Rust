@@ -31,8 +31,8 @@ fn touch_pair(dir: &std::path::Path) {
 }
 
 #[test]
-fn managed_dir_finds_gyan_bin_layout() {
-    let data = temp_dir("gyan");
+fn managed_dir_finds_nested_bin_layout() {
+    let data = temp_dir("nested");
     let bin = data
         .join("ffmpeg")
         .join("extract")

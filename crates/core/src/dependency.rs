@@ -1210,11 +1210,14 @@ pub fn runtime_smoke_test() -> Vec<String> {
 // Managed ffmpeg/ffprobe install (Python `install_media_tools` +
 // `_install_ffmpeg_fallback`). The pair ships together in every
 // distribution channel, so one install resolves both. Windows:
-// winget (Python's first choice) with the gyan.dev essentials zip
-// as fallback, extracted under <data_dir>/ffmpeg — the same
+// winget (Python's first choice) with a pinned BtbN zip as
+// fallback, extracted under <data_dir>/ffmpeg — the same
 // layout Python uses under %LOCALAPPDATA%\BlindRSS. macOS:
-// Homebrew, as Python. Linux: a static build (an extension —
-// Python has no automated Linux path).
+// Homebrew, as Python. Linux: the same pinned BtbN build as a
+// tar.xz (an extension — Python has no automated Linux path).
+// Both direct downloads are version-pinned and SHA-256-verified
+// before anything is extracted; see the pinned-download block
+// below.
 // ---------------------------------------------------------------------------
 
 fn exe_name(tool: &str) -> String {
@@ -1244,9 +1247,9 @@ fn dir_has_pair_loose(dir: &std::path::Path) -> bool {
 }
 
 /// A directory holding BOTH ffmpeg and ffprobe executables,
-/// searching `root` and up to three levels below it (the gyan
-/// zip nests them under <version>/bin, the static Linux build
-/// keeps them at the top level).
+/// searching `root` and up to three levels below it (the BtbN
+/// zip nests them under <version>/bin, the BtbN Linux tarball
+/// keeps them in <version>/bin beside its lib/ directory).
 fn find_bin_dir_matching(
     root: &std::path::Path,
     complete: &dyn Fn(&std::path::Path) -> bool,
@@ -1346,20 +1349,173 @@ pub fn extract_ffmpeg_zip(
         .ok_or_else(|| "ffmpeg/ffprobe not found after extraction".to_string())
 }
 
-/// The gyan.dev essentials download (Python
-/// `_install_ffmpeg_fallback`): fetch, extract under
-/// <data_dir>/ffmpeg/extract, return the bin directory.
-#[cfg(target_os = "windows")]
-fn install_ffmpeg_from_zip(data_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
-    let url = "https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip";
-    let bytes = download_bytes(url)?;
+// ---------------------------------------------------------------------------
+// Pinned BtbN ffmpeg downloads (Windows zip, Linux tar.xz). One
+// pinned month-end autobuild tag for both platforms: upstream
+// prunes daily autobuilds after about two weeks and keeps
+// month-ends. GPL, not LGPL: the cast HLS relay encodes libx264.
+// Shared, not static: it is the exact binary the release CI
+// smoke-tests with real encodes (libx264 HLS, EQ-chain MP3, PCM,
+// ffprobe), and ffmpeg + ffprobe + their shared libraries are
+// smaller than the static pair. Every download is verified
+// against the SHA-256 from that release's checksums.sha256
+// BEFORE anything is extracted, and extraction happens in a
+// staging directory that only replaces the live install once it
+// holds a complete ffmpeg + ffprobe pair, so a bad download can
+// never destroy a working install. To bump: pick a newer
+// month-end tag, take the asset names and hashes from that
+// release's checksums.sha256, and update the constants below
+// (and the matching CI fetch in .github/workflows).
+// ---------------------------------------------------------------------------
+
+const BTBN_DOWNLOAD_BASE: &str =
+    "https://github.com/FFmpeg-Builds/FFmpeg-Builds/releases/download/autobuild-2026-11-30-12-45";
+const WINDOWS_FFMPEG_ASSET: &str = "ffmpeg-n9.1-7-gb19b76de55-win64-gpl-shared-9.1.zip";
+const WINDOWS_FFMPEG_SHA256: &str =
+    "65b78c3dd8e2885e1ac98f8ff39ae04fde4d88e9373fe30f24b87a4644ff3df4";
+const LINUX_X64_FFMPEG_ASSET: &str = "ffmpeg-n9.1-7-gb19b76de55-linux64-gpl-shared-9.1.tar.xz";
+const LINUX_X64_FFMPEG_SHA256: &str =
+    "85073619134aceab23f39b27e60fc7fed27a59e15b40ad12555b172bf4b595a5";
+const LINUX_ARM64_FFMPEG_ASSET: &str = "ffmpeg-n9.1-7-gb19b76de55-linuxarm64-gpl-shared-9.1.tar.xz";
+const LINUX_ARM64_FFMPEG_SHA256: &str =
+    "f7eafbd3f87f37ebf07e4185c1e69132476eb9f9640d36873f999307ad0be32a";
+
+/// The pinned ffmpeg download (URL, SHA-256) for a Linux
+/// processor type (`std::env::consts::ARCH` values). An
+/// architecture with no pinned build returns None: the caller
+/// reports a plain error instead of installing a binary built
+/// for a different processor.
+pub fn linux_ffmpeg_download(arch: &str) -> Option<(String, &'static str)> {
+    let (asset, sha256) = match arch {
+        "x86_64" => (LINUX_X64_FFMPEG_ASSET, LINUX_X64_FFMPEG_SHA256),
+        "aarch64" => (LINUX_ARM64_FFMPEG_ASSET, LINUX_ARM64_FFMPEG_SHA256),
+        _ => return None,
+    };
+    Some((format!("{BTBN_DOWNLOAD_BASE}/{asset}"), sha256))
+}
+
+/// The pinned Windows ffmpeg download (URL, SHA-256).
+pub fn windows_ffmpeg_download() -> (String, &'static str) {
+    (
+        format!("{BTBN_DOWNLOAD_BASE}/{WINDOWS_FFMPEG_ASSET}"),
+        WINDOWS_FFMPEG_SHA256,
+    )
+}
+
+/// SHA-256 of `bytes`, lowercase hex (the format upstream
+/// checksums.sha256 uses).
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    use sha2::Digest;
+    let digest = sha2::Sha256::digest(bytes);
+    let mut out = String::with_capacity(digest.len() * 2);
+    for b in digest {
+        out.push_str(&format!("{b:02x}"));
+    }
+    out
+}
+
+/// Verify a downloaded ffmpeg archive against its pinned
+/// SHA-256. Callers run this BEFORE extracting anything or
+/// touching an existing install, so a mismatch leaves the
+/// machine exactly as it was.
+pub fn verify_ffmpeg_download(bytes: &[u8], expected_sha256: &str) -> Result<(), String> {
+    if sha256_hex(bytes).eq_ignore_ascii_case(expected_sha256) {
+        Ok(())
+    } else {
+        Err(
+            "The ffmpeg download did not match its pinned SHA-256 checksum, so it was not \
+             installed. Any existing ffmpeg copy was left untouched. Check your connection \
+             and try again."
+                .to_string(),
+        )
+    }
+}
+
+/// Find a file named `name` in `root` or up to `depth` levels
+/// below it (the BtbN archives keep LICENSE.txt at the top).
+fn find_named_file(root: &std::path::Path, name: &str, depth: usize) -> Option<std::path::PathBuf> {
+    if root.join(name).is_file() {
+        return Some(root.join(name));
+    }
+    if depth == 0 {
+        return None;
+    }
+    let mut subs: Vec<std::path::PathBuf> = std::fs::read_dir(root)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    subs.sort();
+    for sub in subs {
+        if let Some(found) = find_named_file(&sub, name, depth - 1) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// Finish a staged ffmpeg extraction: keep the archive's
+/// LICENSE.txt beside the binaries, then swap the staging
+/// directory into place as <data_dir>/ffmpeg/extract. The live
+/// install is only removed at this point, after the staged tree
+/// is known to hold a complete ffmpeg + ffprobe pair. Returns
+/// the bin directory inside the swapped-in install.
+fn finish_staged_ffmpeg_install(
+    data_dir: &std::path::Path,
+    staging: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    let bin = find_bin_dir_matching(staging, &dir_has_pair_loose)
+        .ok_or_else(|| "ffmpeg/ffprobe not found after extraction".to_string())?;
+    if let Some(license) = find_named_file(staging, "LICENSE.txt", 3) {
+        let _ = std::fs::copy(&license, bin.join("LICENSE.txt"));
+    }
+    let rel = bin
+        .strip_prefix(staging)
+        .map_err(|e| format!("staged ffmpeg path: {e}"))?
+        .to_path_buf();
+    let base = data_dir.join("ffmpeg");
+    let extract = base.join("extract");
+    if extract.exists() {
+        std::fs::remove_dir_all(&extract).map_err(|e| format!("replace old ffmpeg: {e}"))?;
+    }
+    std::fs::rename(staging, &extract).map_err(|e| format!("install ffmpeg: {e}"))?;
+    Ok(extract.join(rel))
+}
+
+/// Verify and install an ffmpeg zip (the Windows BtbN route):
+/// the SHA-256 is checked first, extraction happens in a
+/// staging directory, and the live install is swapped only
+/// once the staged tree is complete. A checksum mismatch
+/// changes nothing on disk.
+pub fn install_ffmpeg_zip_verified(
+    bytes: &[u8],
+    expected_sha256: &str,
+    data_dir: &std::path::Path,
+) -> Result<std::path::PathBuf, String> {
+    verify_ffmpeg_download(bytes, expected_sha256)?;
     if bytes.len() < 1_000_000 {
         return Err("ffmpeg download looks truncated".to_string());
     }
     let base = data_dir.join("ffmpeg");
     std::fs::create_dir_all(&base).map_err(|e| format!("ffmpeg dir: {e}"))?;
-    std::fs::write(base.join("ffmpeg.zip"), &bytes).map_err(|e| format!("write zip: {e}"))?;
-    extract_ffmpeg_zip(&bytes, &base.join("extract"))
+    let staging = base.join("staging");
+    let bin = extract_ffmpeg_zip(bytes, &staging)
+        .and_then(|_| finish_staged_ffmpeg_install(data_dir, &staging));
+    if bin.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
+    }
+    bin
+}
+
+/// The pinned BtbN download (the fallback when winget is
+/// unavailable or fails): fetch, verify, stage and swap in
+/// under <data_dir>/ffmpeg/extract, return the bin directory.
+#[cfg(target_os = "windows")]
+fn install_ffmpeg_from_zip(data_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let (url, sha256) = windows_ffmpeg_download();
+    let bytes = download_bytes(&url)?;
+    install_ffmpeg_zip_verified(&bytes, sha256, data_dir)
 }
 
 #[cfg(windows)]
@@ -1429,39 +1585,56 @@ fn brew_ffmpeg() -> Option<std::path::PathBuf> {
     None
 }
 
+/// The pinned BtbN download (Linux): the build matching this
+/// machine's processor, verified against its pinned SHA-256
+/// before anything is extracted, staged beside the live
+/// install and swapped in only once complete. A processor
+/// with no pinned build gets a plain error, never a binary
+/// built for a different processor. The shared build's bin/
+/// directory resolves its libraries from the sibling lib/
+/// directory (rpath $ORIGIN/../lib), which the swap keeps
+/// in place.
 #[cfg(target_os = "linux")]
-fn static_ffmpeg(data_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
-    let arch = if cfg!(target_arch = "aarch64") {
-        "arm64"
-    } else {
-        "amd64"
+fn pinned_ffmpeg(data_dir: &std::path::Path) -> Result<std::path::PathBuf, String> {
+    let arch = std::env::consts::ARCH;
+    let Some((url, sha256)) = linux_ffmpeg_download(arch) else {
+        return Err(format!(
+            "There is no pinned ffmpeg build for this computer's processor type ({arch}). \
+             Install ffmpeg with your system package manager, or set a custom ffmpeg path \
+             in Settings."
+        ));
     };
-    let url =
-        format!("https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-{arch}-static.tar.xz");
     let bytes = download_bytes(&url)?;
+    verify_ffmpeg_download(&bytes, sha256)?;
     if bytes.len() < 1_000_000 {
         return Err("ffmpeg download looks truncated".to_string());
     }
     let base = data_dir.join("ffmpeg");
-    let extract = base.join("extract");
-    if extract.exists() {
-        std::fs::remove_dir_all(&extract).map_err(|e| format!("clean extract dir: {e}"))?;
-    }
-    std::fs::create_dir_all(&extract).map_err(|e| format!("extract dir: {e}"))?;
+    std::fs::create_dir_all(&base).map_err(|e| format!("ffmpeg dir: {e}"))?;
     let tarball = base.join("ffmpeg.tar.xz");
     std::fs::write(&tarball, &bytes).map_err(|e| format!("write tarball: {e}"))?;
+    let staging = base.join("staging");
+    if staging.exists() {
+        std::fs::remove_dir_all(&staging).map_err(|e| format!("clean staging dir: {e}"))?;
+    }
+    std::fs::create_dir_all(&staging).map_err(|e| format!("staging dir: {e}"))?;
     let ok = std::process::Command::new("tar")
         .args(["-xJf"])
         .arg(&tarball)
         .arg("-C")
-        .arg(&extract)
+        .arg(&staging)
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false);
-    if !ok {
-        return Err("could not extract the ffmpeg static build (tar failed)".to_string());
+    let installed = if ok {
+        finish_staged_ffmpeg_install(data_dir, &staging)
+    } else {
+        Err("could not extract the ffmpeg build (tar failed)".to_string())
+    };
+    if installed.is_err() {
+        let _ = std::fs::remove_dir_all(&staging);
     }
-    find_bin_dir(&extract).ok_or_else(|| "ffmpeg/ffprobe not found after extraction".to_string())
+    installed
 }
 
 /// Ensure ffmpeg and ffprobe are usable, installing them when
@@ -1493,7 +1666,7 @@ pub fn install_ffmpeg(data_dir: &std::path::Path) -> Result<std::path::PathBuf, 
         }
         #[cfg(target_os = "linux")]
         {
-            static_ffmpeg(data_dir)?
+            pinned_ffmpeg(data_dir)?
         }
         #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
         {

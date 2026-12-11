@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.144
+
+- The automatic ffmpeg download that runs when ffmpeg is missing is now pinned and verified. On Windows, if the winget install is unavailable, BlindRSS downloads one exact ffmpeg build (the same pinned build the release packages carry) and checks its SHA-256 fingerprint before installing anything; on Linux it downloads the matching build for your processor (x86-64 or ARM64) the same way, and a processor with no matching build now gets a clear message instead of the wrong binary. A download that fails the fingerprint check is refused and any ffmpeg you already have is left completely untouched, and the new copy is only swapped in once it is complete, with its licence file kept beside the programs. Nothing changes when ffmpeg is already installed, and yt-dlp still updates to its newest nightly build as before.
+
 ## 0.1.143
 
 - New Tools menu item, RSS Log: a persistent record you can open any time showing what happened to your feeds — every OPML import result per feed (imported, skipped as a duplicate, or failed, with the reason), feed refresh failures, and full-text failures, newest first. Entry times are shown in your local time. Filter by category, copy an entry or everything shown, export it to a text file, or clear it with confirmation. The OPML import completion message now reports honest counts ("Imported X new feed(s), Y skipped or failed") and points here whenever anything was skipped. The log keeps the newest 500 entries from the last 30 days, lives in its own file beside your data (the database and settings are untouched), and feed addresses are stored with passwords, tokens and signed parameters stripped, so it is safe to copy into a bug report. A real screen-reader pass on the new dialog is still wanted — please report anything NVDA, JAWS, VoiceOver or Orca reads wrongly.

@@ -9585,3 +9585,34 @@ cancel excluded, consecutive repeats deduped), and the
 full-text drain arms in `main.rs`. The Python app adds its own
 RSS Log in parallel; the file shape here is not a shared
 contract. NVDA pass on the dialog still wanted from the owner.
+
+## Runtime ffmpeg downloads pinned + verified (0.1.144)
+
+The runtime fallback downloads in `dependency.rs` no longer
+fetch unpinned builds. Windows: winget (Gyan.FFmpeg, hash-verified
+by winget itself) stays first; the direct-download fallback is
+now the pinned BtbN FFmpeg-Builds month-end tag
+autobuild-2026-11-30-12-45, asset
+ffmpeg-n9.1-7-gb19b76de55-win64-gpl-shared-9.1.zip, SHA-256
+65b78c3dd8e2885e1ac98f8ff39ae04fde4d88e9373fe30f24b87a4644ff3df4
+from that release's checksums.sha256 — the same build the
+release CI bundles and smoke-tests. The gyan.dev essentials
+zip (unpinned, size-check only) is gone. Linux: the same tag's
+linux64 / linuxarm64 GPL shared tar.xz per processor
+(x86_64 / aarch64, hashes pinned the same way) replaces the
+unpinned johnvansickle static build, whose arch mapping also
+silently served the amd64 binary to every non-aarch64 machine;
+an architecture with no pinned build now gets a plain error.
+GPL because the cast HLS relay encodes libx264; shared because
+it is the CI-verified binary and is smaller than the static
+pair. Both routes verify the SHA-256 BEFORE extracting, extract
+into a staging directory, copy the archive's LICENSE.txt beside
+the binaries, and swap the staged tree into
+<data_dir>/ffmpeg/extract only once it holds a complete
+ffmpeg + ffprobe pair — a checksum mismatch deletes nothing
+and leaves any existing install untouched, with a plain
+screen-reader-friendly error. macOS stays Homebrew-only.
+yt-dlp remains deliberately on the nightly channel. Tests:
+ffmpeg_pinned_slice (checksum mismatch refuses and preserves
+an existing install, verified install swaps in with LICENSE,
+arch mapping including the no-build case).
