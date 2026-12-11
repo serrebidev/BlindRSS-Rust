@@ -8348,3 +8348,60 @@ msgstr "{done}件の記事を完全に削除しました; {failed}件は失敗�
 #: app/src/main.rs (issues #6/#8 integration)
 msgid "Restored {done} article(s); {failed} failed and remain in the list"
 msgstr "{done}件の記事を復元しました; {failed}件は失敗し、リストに残っています"
+
+msgid "RSS Log"
+msgstr ""
+
+msgid "Show:"
+msgstr ""
+
+msgid "All categories"
+msgstr ""
+
+msgid "Full text"
+msgstr ""
+
+msgid "Category filter"
+msgstr ""
+
+msgid "RSS Log entries"
+msgstr ""
+
+msgid "Time"
+msgstr ""
+
+msgid "Message"
+msgstr ""
+
+msgid "Entry details:"
+msgstr ""
+
+msgid "Entry details"
+msgstr ""
+
+msgid "Export to File..."
+msgstr ""
+
+msgid "Clear Log"
+msgstr ""
+
+msgid "Recent errors and import results. Newest first."
+msgstr ""
+
+msgid "No RSS log entries yet. Import results, feed refresh failures and full-text failures will appear here."
+msgstr ""
+
+msgid "Export RSS Log"
+msgstr ""
+
+msgid "Clear the RSS log? Stored entries will be removed."
+msgstr ""
+
+msgid "Clear RSS Log"
+msgstr ""
+
+msgid "RSS &Log..."
+msgstr ""
+
+msgid "Import results, feed refresh failures and full-text failures"
+msgstr ""

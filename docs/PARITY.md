@@ -9552,3 +9552,27 @@ Chromecast, a UPnP/DLNA renderer and a Roku; confirm each plays,
 seeking works where it did before, and segments after the first
 still authenticate. PLAYING on the built-in player through
 `/stream`, `/play` and `/eq` likewise wants the owner's pass.
+
+## RSS Log (0.1.143, new cross-edition feature)
+
+New in the Rust port (2026-12-11, owner request): Tools > RSS
+Log shows a persistent, always-on record (core `rss_log.rs`,
+`<data dir>/rss-log.jsonl` — a JSON-lines file the Python app
+ignores, so dual-run data compatibility is untouched) of OPML
+import outcomes per feed, feed-refresh failures, and full-text
+recovery failures, newest first, with category filter, copy,
+export and confirmed clear. The bound is 500 entries / 30 days,
+pruned on append and load; corrupt lines are skipped and the
+next append rewrites a clean file, and write failures never
+reach callers. Storage reuses `diagnostics::redact_line` plus
+configured secrets, and URLs pass through `rss_log::sanitize_url`
+(userinfo, sensitive query parameters and fragments stripped)
+so credentials never land in the log — proven by tests feeding
+credentialed/signed URLs through OPML import and a failing
+refresh. Capture points: `opml::import_opml_detailed` (+ hosted
+per-feed loops in `provider.rs`), the shared
+`refresh::refresh_feed_with_options` wrapper (errors only,
+cancel excluded, consecutive repeats deduped), and the
+full-text drain arms in `main.rs`. The Python app adds its own
+RSS Log in parallel; the file shape here is not a shared
+contract. NVDA pass on the dialog still wanted from the owner.

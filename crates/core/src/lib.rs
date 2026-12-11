@@ -62,6 +62,7 @@ pub mod raop;
 pub mod reader_cache;
 pub mod refresh;
 pub mod retention;
+pub mod rss_log;
 pub mod rules;
 pub mod shortcuts;
 pub mod shortcuts_data;

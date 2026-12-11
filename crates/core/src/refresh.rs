@@ -303,6 +303,40 @@ pub fn refresh_feed_with_options(
     force: bool,
     cancel: &std::sync::atomic::AtomicBool,
 ) -> Result<WorkerRefresh, String> {
+    let result = refresh_feed_inner(
+        db,
+        feed,
+        global_delete_behavior,
+        retention_cutoff,
+        force,
+        cancel,
+    );
+    // RSS Log: a failed refresh is recorded once here (the one
+    // path every caller shares), never for a user stop.
+    // Consecutive identical failures are deduped by the
+    // recorder, so a dead feed refreshed hourly stays one entry.
+    if let Err(e) = &result
+        && e != REFRESH_CANCELLED
+    {
+        crate::rss_log::record(
+            crate::rss_log::CATEGORY_REFRESH,
+            &feed.title,
+            &feed.url,
+            &format!("Refresh failed: {e}"),
+        );
+    }
+    result
+}
+
+#[allow(clippy::too_many_arguments)]
+fn refresh_feed_inner(
+    db: &Db,
+    feed: &Feed,
+    global_delete_behavior: &str,
+    retention_cutoff: Option<&str>,
+    force: bool,
+    cancel: &std::sync::atomic::AtomicBool,
+) -> Result<WorkerRefresh, String> {
     if cancelled(cancel) {
         return Err(REFRESH_CANCELLED.to_string());
     }

@@ -2761,6 +2761,244 @@ pub fn show_feed_errors(frame: &Frame) -> bool {
     *changed.borrow()
 }
 
+/// Category filter labels for the RSS Log dialog, in choice
+/// order (index 0 = all). The stored category keys are core's.
+const RSS_LOG_FILTERS: [&str; 4] = ["", "import", "refresh", "full-text"];
+
+fn rss_log_category_label(category: &str) -> String {
+    match category {
+        blindrss_core::rss_log::CATEGORY_IMPORT => t("Import"),
+        blindrss_core::rss_log::CATEGORY_REFRESH => t("Refresh"),
+        blindrss_core::rss_log::CATEGORY_FULL_TEXT => t("Full text"),
+        other => other.to_string(),
+    }
+}
+
+/// RSS Log dialog (Tools > RSS Log): the persistent record of
+/// OPML imports, feed-refresh failures and full-text recovery
+/// failures, newest first. Filter by category, copy the
+/// selected entry (or everything shown), export to a text
+/// file, or clear the log with confirmation.
+pub fn show_rss_log(frame: &Frame) {
+    let dialog = Dialog::builder(frame, &t("RSS Log")).build();
+    crate::dialogs::escape_closes(&dialog);
+    bind_f1(frame, &dialog, "RssLogDialog");
+    let sizer = BoxSizer::builder(Orientation::Vertical).build();
+    let heading = StaticText::builder(&dialog).with_label("").build();
+    sizer.add(&heading, 0, SizerFlag::All, 4);
+    let filter_row = BoxSizer::builder(Orientation::Horizontal).build();
+    let filter_label = StaticText::builder(&dialog).with_label(&t("Show:")).build();
+    let filter_choice = Choice::builder(&dialog).build();
+    filter_choice.append(&t("All categories"));
+    filter_choice.append(&rss_log_category_label("import"));
+    filter_choice.append(&rss_log_category_label("refresh"));
+    filter_choice.append(&rss_log_category_label("full-text"));
+    filter_choice.set_selection(0);
+    crate::msaa_names::set_name(&filter_choice, &t("Category filter"));
+    filter_row.add(&filter_label, 0, SizerFlag::All, 4);
+    filter_row.add(&filter_choice, 0, SizerFlag::All, 4);
+    sizer.add_sizer(&filter_row, 0, SizerFlag::All, 2);
+    let list = ListCtrl::builder(&dialog)
+        .with_style(ListCtrlStyle::Report | ListCtrlStyle::SingleSel)
+        .build();
+    crate::msaa_names::set_name(&list, &t("RSS Log entries"));
+    list.insert_column(0, &t("Time"), ListColumnFormat::Left, 170);
+    list.insert_column(1, &t("Category"), ListColumnFormat::Left, 110);
+    list.insert_column(2, &t("Feed"), ListColumnFormat::Left, 220);
+    list.insert_column(3, &t("Message"), ListColumnFormat::Left, 340);
+    sizer.add(&list, 1, SizerFlag::Expand | SizerFlag::All, 4);
+    let detail_label = StaticText::builder(&dialog)
+        .with_label(&t("Entry details:"))
+        .build();
+    sizer.add(&detail_label, 0, SizerFlag::All, 4);
+    let detail = TextCtrl::builder(&dialog)
+        .with_style(TextCtrlStyle::MultiLine | TextCtrlStyle::ReadOnly)
+        .build();
+    keep_text_place(&detail);
+    crate::msaa_names::set_name(&detail, &t("Entry details"));
+    sizer.add(&detail, 1, SizerFlag::Expand | SizerFlag::All, 4);
+    let btn_row = BoxSizer::builder(Orientation::Horizontal).build();
+    let copy_btn = Button::builder(&dialog).with_label(&t("Copy")).build();
+    let export_btn = Button::builder(&dialog)
+        .with_label(&t("Export to File..."))
+        .build();
+    let clear_btn = Button::builder(&dialog).with_label(&t("Clear Log")).build();
+    let close_btn = Button::builder(&dialog)
+        .with_id(ID_CANCEL)
+        .with_label(&t("Close"))
+        .build();
+    for b in [&copy_btn, &export_btn, &clear_btn, &close_btn] {
+        btn_row.add(b, 0, SizerFlag::All, 4);
+    }
+    sizer.add_sizer(&btn_row, 0, SizerFlag::All, 2);
+    dialog.set_sizer(sizer, true);
+    dialog.set_size(Size::new(860, 580));
+
+    // Rows currently shown (newest first), as owned entries.
+    let rows: Rc<RefCell<Vec<blindrss_core::rss_log::Entry>>> = Rc::new(RefCell::new(Vec::new()));
+    let reload: Rc<dyn Fn()> = {
+        let rows = rows.clone();
+        Rc::new(move || {
+            let sel = filter_choice.get_selection().unwrap_or(0) as usize;
+            let category = RSS_LOG_FILTERS.get(sel).copied().filter(|c| !c.is_empty());
+            let all = blindrss_core::rss_log::current_entries();
+            let mut shown: Vec<blindrss_core::rss_log::Entry> =
+                blindrss_core::rss_log::filter(&all, category)
+                    .into_iter()
+                    .cloned()
+                    .collect();
+            shown.reverse();
+            let has = !shown.is_empty();
+            heading.set_label(&(if has {
+                t("Recent errors and import results. Newest first.")
+            } else {
+                t("No RSS log entries yet. Import results, feed refresh failures and full-text failures will appear here.")
+            }));
+            list.delete_all_items();
+            for (i, e) in shown.iter().enumerate() {
+                let i = i as i64;
+                list.insert_item(i, &blindrss_core::rss_log::format_ts(e.ts), None);
+                list.set_item_text_by_column(i, 1, &rss_log_category_label(&e.category));
+                list.set_item_text_by_column(
+                    i,
+                    2,
+                    if e.feed_title.is_empty() {
+                        &e.feed_url
+                    } else {
+                        &e.feed_title
+                    },
+                );
+                list.set_item_text_by_column(i, 3, &e.message);
+            }
+            *rows.borrow_mut() = shown;
+            copy_btn.enable(has);
+            export_btn.enable(has);
+            clear_btn.enable(has);
+            if !has {
+                detail.set_value("");
+                return;
+            }
+            list.set_item_state(
+                0,
+                ListItemState::Selected | ListItemState::Focused,
+                ListItemState::Selected | ListItemState::Focused,
+            );
+            if let Some(e) = rows.borrow().first() {
+                detail.set_value(&blindrss_core::rss_log::format_entry(e));
+            }
+        })
+    };
+    {
+        let reload = reload.clone();
+        let rows = rows.clone();
+        list.on_item_selected(move |_| {
+            let sel = list.get_first_selected_item();
+            if sel >= 0
+                && let Some(e) = rows.borrow().get(sel as usize)
+            {
+                detail.set_value(&blindrss_core::rss_log::format_entry(e));
+            }
+        });
+        let reload2 = reload.clone();
+        filter_choice.bind_internal(EventType::COMMAND_CHOICE_SELECTED, move |_| {
+            reload2();
+        });
+    }
+    {
+        let rows = rows.clone();
+        copy_btn.on_click(move |_| {
+            let sel = list.get_first_selected_item();
+            let text = if sel >= 0 {
+                rows.borrow()
+                    .get(sel as usize)
+                    .map(blindrss_core::rss_log::format_entry)
+            } else {
+                None
+            };
+            let text = text.unwrap_or_else(|| {
+                // Rows are newest-first; format_entries takes
+                // oldest-first and reverses for display.
+                let mut oldest = rows.borrow().clone();
+                oldest.reverse();
+                blindrss_core::rss_log::format_entries(&oldest)
+            });
+            let _ = crate::copy_to_clipboard(&text);
+        });
+    }
+    {
+        let frame_e = *frame;
+        let rows = rows.clone();
+        export_btn.on_click(move |_| {
+            let dlg = FileDialog::builder(&frame_e)
+                .with_message(&t("Export RSS Log"))
+                .with_wildcard("Text files (*.txt)|*.txt")
+                .with_style(FileDialogStyle::Save)
+                .build();
+            if dlg.show_modal() == ID_OK
+                && let Some(path) = dlg.get_path()
+            {
+                let mut oldest = rows.borrow().clone();
+                oldest.reverse();
+                let text = blindrss_core::rss_log::format_entries(&oldest);
+                match std::fs::write(&path, text) {
+                    Ok(()) => {
+                        let md = MessageDialog::builder(
+                            &frame_e,
+                            &t("Exported to {path}").replace("{path}", &path.to_string()),
+                            &t("RSS Log"),
+                        )
+                        .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconInformation)
+                        .build();
+                        md.show_modal();
+                        md.destroy();
+                    }
+                    Err(e) => {
+                        let md = MessageDialog::builder(
+                            &frame_e,
+                            &t("Could not write file: {e}").replace("{e}", &e.to_string()),
+                            &t("RSS Log"),
+                        )
+                        .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconError)
+                        .build();
+                        md.show_modal();
+                        md.destroy();
+                    }
+                }
+            }
+            dlg.destroy();
+        });
+    }
+    {
+        let frame_c = *frame;
+        let reload = reload.clone();
+        clear_btn.on_click(move |_| {
+            let md = MessageDialog::builder(
+                &frame_c,
+                &t("Clear the RSS log? Stored entries will be removed."),
+                &t("Clear RSS Log"),
+            )
+            .with_style(MessageDialogStyle::YesNo | MessageDialogStyle::IconWarning)
+            .build();
+            let answer = md.show_modal();
+            md.destroy();
+            if answer == ID_YES {
+                blindrss_core::rss_log::clear_current();
+                reload();
+            }
+        });
+    }
+    let d = dialog;
+    close_btn.on_click(move |_| d.end_modal(5100));
+    reload();
+    if rows.borrow().is_empty() {
+        close_btn.set_focus();
+    } else {
+        list.set_focus();
+    }
+    dialog.show_modal();
+    dialog.destroy();
+}
+
 /// Messages from the archive dialog's worker threads (scan,
 /// batch downloads, find-and-add), drained by its timer.
 enum PodcastArchiveMsg {

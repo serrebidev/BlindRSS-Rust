@@ -286,6 +286,59 @@ pub fn resolve_feed_url_offline(url: &str) -> String {
     }
 }
 
+/// What happened to one feed outline during import.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ImportOutcome {
+    Imported,
+    /// The URL (original or resolved) was already subscribed.
+    Duplicate,
+    /// A leaf outline carried no feed URL.
+    MissingUrl,
+    /// The database refused this feed; import continued.
+    Failed(String),
+}
+
+/// One feed outline's import result, for the RSS Log and the
+/// completion message. This local import only inserts feeds
+/// rows (offline URL resolution, no fetch): "imported" here
+/// means the row was added, exactly as Python's local import.
+#[derive(Debug, Clone)]
+pub struct ImportRecord {
+    pub title: String,
+    pub url: String,
+    pub category: String,
+    pub outcome: ImportOutcome,
+}
+
+/// A local OPML import's full report.
+#[derive(Debug, Clone, Default)]
+pub struct ImportReport {
+    pub added: usize,
+    pub records: Vec<ImportRecord>,
+}
+
+impl ImportReport {
+    /// Feeds not added (duplicates, missing URLs, failures).
+    pub fn skipped(&self) -> usize {
+        self.records.len().saturating_sub(self.added)
+    }
+}
+
+fn log_import(record: &ImportRecord) {
+    let message = match &record.outcome {
+        ImportOutcome::Imported => "Imported into subscriptions".to_string(),
+        ImportOutcome::Duplicate => "Skipped: duplicate feed URL".to_string(),
+        ImportOutcome::MissingUrl => "Skipped: outline has no feed URL".to_string(),
+        ImportOutcome::Failed(e) => format!("Import failed: {e}"),
+    };
+    crate::rss_log::record(
+        crate::rss_log::CATEGORY_IMPORT,
+        &record.title,
+        &record.url,
+        &message,
+    );
+}
+
 /// Import subscriptions from OPML bytes into the local
 /// database (Python `LocalProvider.import_opml`). Returns how
 /// many feeds were added; Err when the document has no body.
@@ -299,6 +352,17 @@ pub fn import_opml(db: &Db, bytes: &[u8]) -> Result<usize, String> {
 /// ensured as a category path first; the Uncategorized
 /// sentinel target means "no target").
 pub fn import_opml_under(db: &Db, bytes: &[u8], target: Option<&str>) -> Result<usize, String> {
+    Ok(import_opml_detailed(db, bytes, target)?.added)
+}
+
+/// Like [`import_opml_under`], with the per-feed report: every
+/// feed outline is logged to the RSS Log (imported, duplicate,
+/// missing URL, or the failure reason) as it is processed.
+pub fn import_opml_detailed(
+    db: &Db,
+    bytes: &[u8],
+    target: Option<&str>,
+) -> Result<ImportReport, String> {
     let text = decode_opml(bytes);
     let roots = parse_outline_tree(&text)?;
     let base = match target {
@@ -313,19 +377,29 @@ pub fn import_opml_under(db: &Db, bytes: &[u8], target: Option<&str>) -> Result<
         }
         _ => UNCATEGORIZED.to_string(),
     };
-    let mut added = 0;
+    let mut report = ImportReport::default();
     for node in &roots {
-        import_outline(db, node, &base, &mut added)?;
+        import_outline(db, node, &base, &mut report)?;
     }
-    Ok(added)
+    Ok(report)
 }
 
 fn import_outline(
     db: &Db,
     node: &OutlineNode,
     current_category: &str,
-    added: &mut usize,
+    report: &mut ImportReport,
 ) -> Result<(), String> {
+    let push = |report: &mut ImportReport, title: &str, url: &str, outcome: ImportOutcome| {
+        let record = ImportRecord {
+            title: title.to_string(),
+            url: url.to_string(),
+            category: current_category.to_string(),
+            outcome,
+        };
+        log_import(&record);
+        report.records.push(record);
+    };
     let imported_title = node.imported_title().trim().to_string();
     let text = if imported_title.is_empty() {
         "Unknown Feed".to_string()
@@ -341,11 +415,17 @@ fn import_outline(
             resolved
         };
         // Duplicate check covers the original AND the
-        // resolved URL (Python's `url IN (...)` query).
-        let exists = db.feed_url_exists(&xml_url).map_err(|e| format!("{e}"))?
-            || (resolved != xml_url
-                && db.feed_url_exists(&resolved).map_err(|e| format!("{e}"))?);
-        if !exists {
+        // resolved URL (Python's `url IN (...)` query). A
+        // per-feed database failure is recorded and logged,
+        // then import continues with the next outline —
+        // one bad feed must not lose the rest of the file.
+        let attempt: Result<bool, String> = (|| {
+            let exists = db.feed_url_exists(&xml_url).map_err(|e| format!("{e}"))?
+                || (resolved != xml_url
+                    && db.feed_url_exists(&resolved).map_err(|e| format!("{e}"))?);
+            if exists {
+                return Ok(false);
+            }
             let cat_to_use = current_category;
             if cat_to_use != UNCATEGORIZED {
                 db.ensure_category_path(cat_to_use)
@@ -353,7 +433,7 @@ fn import_outline(
             }
             db.insert_feed_if_missing(&Feed {
                 id: uuid::Uuid::new_v4().to_string(),
-                url: resolved,
+                url: resolved.clone(),
                 title: text.clone(),
                 // OPML-provided labels are user-curated:
                 // preserve them as custom titles so refresh
@@ -363,8 +443,18 @@ fn import_outline(
                 icon_url: Some(String::new()),
             })
             .map_err(|e| format!("add failed: {e}"))?;
-            *added += 1;
+            Ok(true)
+        })();
+        match attempt {
+            Ok(true) => {
+                report.added += 1;
+                push(report, &text, &resolved, ImportOutcome::Imported);
+            }
+            Ok(false) => push(report, &text, &xml_url, ImportOutcome::Duplicate),
+            Err(e) => push(report, &text, &xml_url, ImportOutcome::Failed(e)),
         }
+    } else if node.children.is_empty() {
+        push(report, &text, "", ImportOutcome::MissingUrl);
     }
     if !node.children.is_empty() {
         // A feed outline's children stay in the SAME category;
@@ -381,7 +471,7 @@ fn import_outline(
             current_category.to_string()
         };
         for child in &node.children {
-            import_outline(db, child, &new_category, added)?;
+            import_outline(db, child, &new_category, report)?;
         }
     }
     Ok(())

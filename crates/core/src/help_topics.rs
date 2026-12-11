@@ -32,6 +32,7 @@ pub const TOPICS: &[(&str, &str)] = &[
     ("category-properties", "Category Properties"),
     ("refreshing", "Refreshing Feeds"),
     ("feed-errors", "Feeds with Errors"),
+    ("rss-log", "RSS Log"),
     ("import-opml", "Importing OPML"),
     ("export-opml", "Exporting OPML"),
     (
@@ -190,6 +191,7 @@ pub const DIALOG_TOPIC_PAIRS: &[(&str, &str)] = &[
     ("PlayerFrame", "player"),
     ("PodcastArchiveDialog", "podcast-archive"),
     ("QueueDialog", "play-queue"),
+    ("RssLogDialog", "rss-log"),
     ("SettingsDialog", "settings"),
     ("ShortcutCaptureDialog", "keyboard-shortcuts"),
     ("SmartFolderDialog", "smart-folders"),

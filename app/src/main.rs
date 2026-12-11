@@ -2710,6 +2710,7 @@ const M_MARKALL: i32 = 2124;
 const M_DELETE_ARTICLE: i32 = 2125;
 const M_DELETED: i32 = 2126;
 const M_RESTORE_ARTICLE: i32 = 2253;
+const M_RSS_LOG: i32 = 2254;
 const M_PLAY: i32 = 2127;
 const M_DOWNLOAD: i32 = 2128;
 const M_CAST: i32 = 2129;
@@ -2954,6 +2955,7 @@ fn topic_for_menu_id(id: i32) -> Option<&'static str> {
         M_IMPORT_HERE => "import-opml",
         M_EXPORT_CAT => "export-opml",
         M_ADD_SHORTCUTS => "desktop-shortcuts",
+        M_RSS_LOG => "rss-log",
         M_ARTICLE_WINDOW => "article-window",
         M_TRANSLATE => "translation",
         M_FIND | M_FIND_NEXT => "reading-pane",
@@ -4969,6 +4971,16 @@ fn main() {
     // is configured, the rotating redacted log and the Windows
     // console are in place before anything can log.
     diag_init();
+    // RSS Log (0.1.143): always-on bounded record in the data
+    // dir, separate from rss.db/config.json. Initialized before
+    // any worker can record; failures to write are dropped.
+    {
+        let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
+        blindrss_core::rss_log::init(
+            data_dir().join("rss-log.jsonl"),
+            blindrss_core::diagnostics::secrets_from_config(&cfg),
+        );
+    }
     // Packaged runtime smoke test (Python main.py's
     // --blindrss-runtime-self-test, core/runtime_self_test.py;
     // Audit 8 O15): verify the bundled tools resolve and run and
@@ -8016,6 +8028,17 @@ fn main() {
             let mut st = state_fr.borrow_mut();
             refill_articles(&mut st, &list_fr);
             restore_focus(&st, &tree_fr, &list_fr);
+        });
+
+        // RSS Log (Tools): the persistent import / refresh /
+        // full-text record, shown modal over the main window.
+        let state_rl = state.clone();
+        let frame_rl = frame;
+        let tree_rl = tree;
+        let list_rl = list;
+        let act_rss_log: Rc<dyn Fn()> = Rc::new(move || {
+            dialogs::show_rss_log(&frame_rl);
+            restore_focus(&state_rl.borrow(), &tree_rl, &list_rl);
         });
 
         // Feed Properties (Feeds menu / tree context menu).
@@ -11110,6 +11133,11 @@ fn main() {
             )
             .append_separator()
             .append_item(
+                M_RSS_LOG,
+                &t("RSS &Log..."),
+                &t("Import results, feed refresh failures and full-text failures"),
+            )
+            .append_item(
                 M_KEYS,
                 &t("&Keyboard Shortcuts..."),
                 &t("View and edit keyboard shortcuts"),
@@ -11268,6 +11296,7 @@ fn main() {
             (M_FIND_NEXT, act_find_next.clone()),
             (M_EDIT_SF, act_edit_sf.clone()),
             (M_FILTER_RULES, act_filter_rules.clone()),
+            (M_RSS_LOG, act_rss_log.clone()),
             (M_FEED_PROPS, act_feed_props.clone()),
             (M_OPEN_ARTICLE, act_open_article.clone()),
             (M_OPEN_MEDIA, act_open_media.clone()),
@@ -13054,6 +13083,14 @@ fn main() {
                         }) {
                             continue;
                         }
+                        let ft_title = article
+                            .as_ref()
+                            .map(|a| a.title.clone())
+                            .unwrap_or_default();
+                        let ft_url = article
+                            .as_ref()
+                            .map(|a| a.url.clone())
+                            .unwrap_or_else(|| request.url.clone());
                         match (article, outcome) {
                             (
                                 Some(article),
@@ -13075,12 +13112,24 @@ fn main() {
                                 frame_tick.set_status_text(&t("Full text ({source})").replace("{source}", source), 0);
                             }
                             (_, blindrss_core::extract::ExtractOutcome::Gate { reason }) => {
+                                blindrss_core::rss_log::record(
+                                    blindrss_core::rss_log::CATEGORY_FULL_TEXT,
+                                    &ft_title,
+                                    &ft_url,
+                                    &format!("Full text unavailable: {reason}"),
+                                );
                                 frame_tick.set_status_text(
                                     &t("Full text unavailable: {reason}").replace("{reason}", &reason.to_string()),
                                     0,
                                 );
                             }
                             (_, blindrss_core::extract::ExtractOutcome::Empty) => {
+                                blindrss_core::rss_log::record(
+                                    blindrss_core::rss_log::CATEGORY_FULL_TEXT,
+                                    &ft_title,
+                                    &ft_url,
+                                    "Full text unavailable: nothing extracted",
+                                );
                                 frame_tick
                                     .set_status_text(&t("Full text unavailable: nothing extracted"), 0);
                             }
@@ -13343,6 +13392,7 @@ fn main() {
                             continue;
                         }
                         let title = article.title.clone();
+                        let article_url_for_log = article.url.clone();
                         let author = article.author.as_deref().unwrap_or("").to_string();
                         match result {
                             Ok(text) => {
@@ -13353,7 +13403,15 @@ fn main() {
                                 );
                                 frame_tick.set_status_text(&t("Full text (YouTube)"), 0);
                             }
-                            Err(e) => frame_tick.set_status_text(&t("Full text: {e}").replace("{e}", &e.to_string()), 0),
+                            Err(e) => {
+                                blindrss_core::rss_log::record(
+                                    blindrss_core::rss_log::CATEGORY_FULL_TEXT,
+                                    &title,
+                                    &article_url_for_log,
+                                    &format!("Full text failed: {e}"),
+                                );
+                                frame_tick.set_status_text(&t("Full text: {e}").replace("{e}", &e.to_string()), 0);
+                            }
                         }
                     }
                     Ok(RefreshMsg::ArchiveDone(title, result)) => {

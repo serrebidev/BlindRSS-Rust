@@ -59,8 +59,9 @@ fn jaws_process_gate_matches_python() {
 #[test]
 fn registry_basics() {
     // 79 since Batch 40 removed the accessible-browser topic
-    // with the Accessible Browser itself (owner-directed).
-    assert_eq!(TOPICS.len(), 79);
+    // with the Accessible Browser itself (owner-directed);
+    // 80 since 0.1.143 added the RSS Log topic.
+    assert_eq!(TOPICS.len(), 80);
     assert_eq!(normalize("no-such-topic"), DEFAULT_TOPIC);
     assert_eq!(normalize("main-window"), "main-window");
     assert_eq!(topic_title("user-guide"), "BlindRSS User Guide");

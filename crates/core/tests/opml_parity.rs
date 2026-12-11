@@ -6,7 +6,9 @@
 //! custom-title preservation, category rows and paths.
 
 use blindrss_core::Db;
-use blindrss_core::opml::{import_opml, import_opml_under, parse_opml};
+use blindrss_core::opml::{
+    ImportOutcome, import_opml, import_opml_detailed, import_opml_under, parse_opml,
+};
 
 fn temp_db() -> (Db, std::path::PathBuf) {
     let path = std::env::temp_dir().join(format!("blindrss-opml-{}.db", uuid::Uuid::new_v4()));
@@ -279,6 +281,53 @@ fn bulk_document_wraps_children_in_target_folder() {
     // Category text is attribute-escaped.
     let esc = blindrss_core::opml::bulk_import_document(doc, Some("A & \"B\"")).unwrap();
     assert!(esc.contains("text=\"A &amp; &quot;B&quot;\""), "{esc}");
+}
+
+#[test]
+fn detailed_import_reports_and_logs_every_outcome() {
+    // RSS Log (0.1.143): success, duplicate and URL-less
+    // outlines are each reported and logged; a credentialed
+    // feed URL never reaches the stored log text.
+    let (db, path) = temp_db();
+    let log_path =
+        std::env::temp_dir().join(format!("blindrss-opml-log-{}.jsonl", uuid::Uuid::new_v4()));
+    blindrss_core::rss_log::init(log_path.clone(), vec![]);
+    let xml = br#"<opml><body>
+<outline text="Good" xmlUrl="https://good.example/rss?token=tok12345&amp;lang=en"/>
+<outline text="Good Again" xmlUrl="https://good.example/rss?token=tok12345&amp;lang=en"/>
+<outline text="No URL here"/>
+</body></opml>"#;
+    let report = import_opml_detailed(&db, xml, None).unwrap();
+    assert_eq!(report.added, 1);
+    assert_eq!(report.skipped(), 2);
+    assert_eq!(report.records.len(), 3);
+    assert!(matches!(report.records[0].outcome, ImportOutcome::Imported));
+    assert!(matches!(
+        report.records[1].outcome,
+        ImportOutcome::Duplicate
+    ));
+    assert!(matches!(
+        report.records[2].outcome,
+        ImportOutcome::MissingUrl
+    ));
+    assert_eq!(
+        blindrss_core::provider::import_summary(report.added, report.skipped()),
+        "Imported 1 new feed(s), 2 skipped or failed (see Tools > RSS Log for details)"
+    );
+    // Other tests in this binary import in parallel through
+    // the same process-wide recorder; assert on our feeds.
+    let entries: Vec<_> = blindrss_core::rss_log::load(&log_path)
+        .into_iter()
+        .filter(|e| ["Good", "Good Again", "No URL here"].contains(&e.feed_title.as_str()))
+        .collect();
+    assert_eq!(entries.len(), 3, "{entries:?}");
+    assert!(entries.iter().all(|e| e.category == "import"));
+    assert_eq!(entries[0].feed_title, "Good");
+    let raw = std::fs::read_to_string(&log_path).unwrap();
+    assert!(!raw.contains("tok12345"), "credential leaked: {raw}");
+    assert!(raw.contains("lang=en"), "{raw}");
+    let _ = std::fs::remove_file(&log_path);
+    let _ = std::fs::remove_file(path);
 }
 
 #[test]

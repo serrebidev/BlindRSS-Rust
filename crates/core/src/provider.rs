@@ -22,6 +22,27 @@ use std::path::{Path, PathBuf};
 /// Provider names in UI order; "local" is the default.
 pub const PROVIDER_NAMES: [&str; 5] = ["local", "theoldreader", "bazqux", "inoreader", "miniflux"];
 
+/// OPML completion line: honest counts, pointing at the RSS
+/// Log whenever anything was skipped or failed.
+pub fn import_summary(added: usize, skipped: usize) -> String {
+    if skipped > 0 {
+        format!(
+            "Imported {added} new feed(s), {skipped} skipped or failed (see Tools > RSS Log for details)"
+        )
+    } else {
+        format!("Imported {added} new feed(s)")
+    }
+}
+
+/// Log one hosted-import feed outcome to the RSS Log.
+fn log_hosted_import<T>(title: &str, url: &str, result: &Result<T, String>) {
+    let message = match result {
+        Ok(_) => "Imported into account".to_string(),
+        Err(e) => format!("Import failed: {e}"),
+    };
+    crate::rss_log::record(crate::rss_log::CATEGORY_IMPORT, title, url, &message);
+}
+
 /// Display labels for PROVIDER_NAMES.
 pub const PROVIDER_LABELS: [&str; 5] =
     ["Local", "The Old Reader", "BazQux", "Inoreader", "Miniflux"];
@@ -155,8 +176,10 @@ impl Provider for LocalProvider {
     fn import_opml(&self, path: &Path, target_category: Option<&str>) -> Result<String, String> {
         let bytes = std::fs::read(path).map_err(|e| format!("Could not read OPML file: {e}"))?;
         let db = self.db()?;
-        let added = crate::opml::import_opml_under(&db, &bytes, target_category)?;
-        Ok(format!("Imported {added} new feed(s)"))
+        // Detailed: every outline lands in the RSS Log (the
+        // local import only inserts rows; no fetch happens).
+        let report = crate::opml::import_opml_detailed(&db, &bytes, target_category)?;
+        Ok(import_summary(report.added, report.skipped()))
     }
     fn categories(&self) -> Result<Vec<String>, String> {
         Ok(self
@@ -373,6 +396,12 @@ impl HostedProvider {
         let client = self.miniflux()?;
         match client.opml_import_result(&document) {
             Ok(()) => {
+                crate::rss_log::record(
+                    crate::rss_log::CATEGORY_IMPORT,
+                    "",
+                    "",
+                    "OPML imported into the account (bulk import)",
+                );
                 let summary = self.refresh()?;
                 Ok(format!("Imported OPML into Miniflux ({summary})"))
             }
@@ -380,9 +409,13 @@ impl HostedProvider {
             | Err(crate::providers::OpmlImportError::Http(405)) => {
                 let triples = crate::opml::parse_opml(text.as_bytes())?;
                 let mut count = 0;
-                for (_title, url, category) in &triples {
+                for (title, url, category) in &triples {
                     let cat = target.unwrap_or(category.as_str());
-                    if client.create_or_find_feed(url, Some(cat), false).is_ok() {
+                    let result = client
+                        .create_or_find_feed(url, Some(cat), false)
+                        .map_err(|e| e.to_string());
+                    log_hosted_import(title, url, &result);
+                    if result.is_ok() {
                         count += 1;
                     }
                 }
@@ -390,7 +423,10 @@ impl HostedProvider {
                     return Err("No subscriptions could be imported".to_string());
                 }
                 let summary = self.refresh()?;
-                Ok(format!("Imported {count} subscription(s) ({summary})"))
+                Ok(format!(
+                    "{} ({summary})",
+                    import_summary(count, triples.len() - count)
+                ))
             }
             Err(e) => Err(e.to_string()),
         }
@@ -539,9 +575,13 @@ impl Provider for HostedProvider {
                 let triples = crate::opml::parse_opml(&bytes)?;
                 let client = self.greader()?;
                 let mut count = 0;
-                for (_title, url, category) in &triples {
+                for (title, url, category) in &triples {
                     let cat = target.unwrap_or(category.as_str());
-                    if client.subscribe_remote_in(url, Some(cat)).is_ok() {
+                    let result = client
+                        .subscribe_remote_in(url, Some(cat))
+                        .map_err(|e| e.to_string());
+                    log_hosted_import(title, url, &result);
+                    if result.is_ok() {
                         count += 1;
                     }
                 }
@@ -549,7 +589,10 @@ impl Provider for HostedProvider {
                     return Err("No subscriptions could be imported".to_string());
                 }
                 let summary = self.refresh()?;
-                Ok(format!("Imported {count} subscription(s) ({summary})"))
+                Ok(format!(
+                    "{} ({summary})",
+                    import_summary(count, triples.len() - count)
+                ))
             }
         }
     }

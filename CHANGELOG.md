@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.143
+
+- New Tools menu item, RSS Log: a persistent record you can open any time showing what happened to your feeds — every OPML import result per feed (imported, skipped as a duplicate, or failed, with the reason), every feed refresh failure, and every full-text recovery failure, newest first. Filter by category, copy an entry or everything shown, export it to a text file, or clear it with confirmation. The OPML import completion message now reports honest counts ("Imported X new feed(s), Y skipped or failed") and points here whenever anything was skipped. The log keeps the newest 500 entries from the last 30 days, lives in its own file beside your data (the database and settings are untouched), and feed addresses are stored with passwords, tokens and signed parameters stripped, so it is safe to copy into a bug report. A real screen-reader pass on the new dialog is still wanted — please report anything NVDA, JAWS, VoiceOver or Orca reads wrongly.
+
 ## 0.1.142
 
 - The local media proxy that feeds the player and cast devices is now private to this app. It listens on your network so televisions and speakers can reach it, so it now expects a fresh secret made when the app starts on every address it serves: the player, Chromecast, UPnP, Roku and AirPlay loads and every HLS segment carry it, and anything else on the network gets a plain refusal. Before this, any device on the same network that found the proxy's port could have read local files through it or started transcoding work. The secret is made new on every start, is never saved, and needs no action from you. Real cast devices following the new addresses still want an owner check — please report a speaker or TV that stops playing.

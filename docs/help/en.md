@@ -375,6 +375,18 @@ articles, which is why this view exists. From it you can:
 Common causes are a moved or retired feed, a site that now requires a browser
 check (see Importing Site Cookies), and a temporary server outage.
 
+## RSS Log {#rss-log}
+
+Tools, RSS Log shows the persistent record of feed activity: every OPML
+import result (imported, skipped as a duplicate, or failed, with the
+reason), every feed refresh failure, and every full-text recovery
+failure, newest first. Filter by category, copy an entry or everything
+shown, export the log to a text file, or clear it.
+
+The log keeps the newest 500 entries from the last 30 days. Feed
+addresses are stored with passwords, tokens and signed parameters
+removed, so the log is safe to copy into a bug report.
+
 ## Importing OPML {#import-opml}
 
 OPML is the standard file format for a list of feed subscriptions. Every feed
