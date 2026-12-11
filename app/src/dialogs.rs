@@ -2855,9 +2855,14 @@ pub fn show_rss_log(frame: &Frame) {
                 t("No RSS log entries yet. Import results, feed refresh failures and full-text failures will appear here.")
             }));
             list.delete_all_items();
+            let offset_secs = crate::local_utc_offset_secs();
             for (i, e) in shown.iter().enumerate() {
                 let i = i as i64;
-                list.insert_item(i, &blindrss_core::rss_log::format_ts(e.ts), None);
+                list.insert_item(
+                    i,
+                    &blindrss_core::rss_log::format_ts_at(e.ts, offset_secs),
+                    None,
+                );
                 list.set_item_text_by_column(i, 1, &rss_log_category_label(&e.category));
                 list.set_item_text_by_column(
                     i,
@@ -2884,7 +2889,10 @@ pub fn show_rss_log(frame: &Frame) {
                 ListItemState::Selected | ListItemState::Focused,
             );
             if let Some(e) = rows.borrow().first() {
-                detail.set_value(&blindrss_core::rss_log::format_entry(e));
+                detail.set_value(&blindrss_core::rss_log::format_entry_at(
+                    e,
+                    crate::local_utc_offset_secs(),
+                ));
             }
         })
     };
@@ -2896,7 +2904,10 @@ pub fn show_rss_log(frame: &Frame) {
             if sel >= 0
                 && let Some(e) = rows.borrow().get(sel as usize)
             {
-                detail.set_value(&blindrss_core::rss_log::format_entry(e));
+                detail.set_value(&blindrss_core::rss_log::format_entry_at(
+                    e,
+                    crate::local_utc_offset_secs(),
+                ));
             }
         });
         let reload2 = reload.clone();
@@ -2908,19 +2919,20 @@ pub fn show_rss_log(frame: &Frame) {
         let rows = rows.clone();
         copy_btn.on_click(move |_| {
             let sel = list.get_first_selected_item();
+            let offset_secs = crate::local_utc_offset_secs();
             let text = if sel >= 0 {
                 rows.borrow()
                     .get(sel as usize)
-                    .map(blindrss_core::rss_log::format_entry)
+                    .map(|e| blindrss_core::rss_log::format_entry_at(e, offset_secs))
             } else {
                 None
             };
             let text = text.unwrap_or_else(|| {
-                // Rows are newest-first; format_entries takes
+                // Rows are newest-first; format_entries_at takes
                 // oldest-first and reverses for display.
                 let mut oldest = rows.borrow().clone();
                 oldest.reverse();
-                blindrss_core::rss_log::format_entries(&oldest)
+                blindrss_core::rss_log::format_entries_at(&oldest, offset_secs)
             });
             let _ = crate::copy_to_clipboard(&text);
         });
@@ -2939,7 +2951,10 @@ pub fn show_rss_log(frame: &Frame) {
             {
                 let mut oldest = rows.borrow().clone();
                 oldest.reverse();
-                let text = blindrss_core::rss_log::format_entries(&oldest);
+                let text = blindrss_core::rss_log::format_entries_at(
+                    &oldest,
+                    crate::local_utc_offset_secs(),
+                );
                 match std::fs::write(&path, text) {
                     Ok(()) => {
                         let md = MessageDialog::builder(

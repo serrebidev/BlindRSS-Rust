@@ -9560,13 +9560,16 @@ Log shows a persistent, always-on record (core `rss_log.rs`,
 `<data dir>/rss-log.jsonl` — a JSON-lines file the Python app
 ignores, so dual-run data compatibility is untouched) of OPML
 import outcomes per feed, feed-refresh failures, and full-text
-recovery failures, newest first, with category filter, copy,
+failures, newest first (entry times shown in local time at
+display, copy and export), with category filter, copy,
 export and confirmed clear. The bound is 500 entries / 30 days,
 pruned on append and load; corrupt lines are skipped and the
 next append rewrites a clean file, and write failures never
 reach callers. Storage reuses `diagnostics::redact_line` plus
 configured secrets, and URLs pass through `rss_log::sanitize_url`
-(userinfo, sensitive query parameters and fragments stripped)
+then `diagnostics::redact_line` with the configured secrets
+(userinfo, sensitive query parameters and fragments stripped;
+a secret in the path or a non-sensitive query value scrubbed)
 so credentials never land in the log — proven by tests feeding
 credentialed/signed URLs through OPML import and a failing
 refresh. Capture points: `opml::import_opml_detailed` (+ hosted

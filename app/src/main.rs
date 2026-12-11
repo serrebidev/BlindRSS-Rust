@@ -1146,7 +1146,7 @@ fn now_unix() -> i64 {
 /// with the offset in effect at the article's own date; across
 /// a DST boundary this value can differ by an hour (recorded in
 /// PARITY).
-fn local_utc_offset_secs() -> i64 {
+pub(crate) fn local_utc_offset_secs() -> i64 {
     let now = wxdragon::prelude::DateTime::now();
     // Days from civil (Hinnant), matching core's conversion.
     let (y, m, d) = (

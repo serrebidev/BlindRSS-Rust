@@ -379,9 +379,9 @@ check (see Importing Site Cookies), and a temporary server outage.
 
 Tools, RSS Log shows the persistent record of feed activity: every OPML
 import result (imported, skipped as a duplicate, or failed, with the
-reason), every feed refresh failure, and every full-text recovery
-failure, newest first. Filter by category, copy an entry or everything
-shown, export the log to a text file, or clear it.
+reason), feed refresh failures, and full-text failures, newest first.
+Entry times are shown in your local time. Filter by category, copy an
+entry or everything shown, export the log to a text file, or clear it.
 
 The log keeps the newest 500 entries from the last 30 days. Feed
 addresses are stored with passwords, tokens and signed parameters

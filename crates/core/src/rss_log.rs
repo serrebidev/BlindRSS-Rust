@@ -14,10 +14,14 @@
 //! Every stored field is sanitized before it lands: URL
 //! userinfo is stripped, sensitive query parameters (token,
 //! key, password, signature, session and kin) are removed, the
-//! fragment is dropped, and messages run through the
-//! diagnostics redactor (`diagnostics::redact_line`) plus any
-//! configured secret values. Credentials therefore never reach
-//! the stored log text.
+//! fragment is dropped, the stored URL then runs through the
+//! diagnostics redactor (`diagnostics::redact_line`) with any
+//! configured secret values (so a secret in the path or in a
+//! non-sensitive-named query value is scrubbed too), and
+//! messages/titles run through the same redactor. Credentials
+//! therefore never reach the stored log text. Timestamps are
+//! stored as UTC epoch seconds; formatting for display takes
+//! an explicit UTC offset (the app passes its local offset).
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -80,7 +84,7 @@ pub fn record(category: &str, feed_title: &str, feed_url: &str, message: &str) {
     };
     let Some(state) = slot.as_mut() else { return };
     let secrets: Vec<&str> = state.secrets.iter().map(|s| s.as_str()).collect();
-    let clean_url = sanitize_url(feed_url);
+    let clean_url = clean_feed_url(feed_url, &secrets);
     let clean_msg = sanitize_text(message, &secrets);
     let clean_title = sanitize_text(feed_title, &secrets);
     let key = (category.to_string(), clean_url.clone(), clean_msg.clone());
@@ -165,6 +169,17 @@ pub fn sanitize_url(url: &str) -> String {
         }
     }
     out
+}
+
+/// The stored feed URL: `sanitize_url` first (userinfo,
+/// sensitive query parameters and fragment stripped, URL shape
+/// preserved), then `diagnostics::redact_line` with the
+/// configured secrets. Redacting after sanitizing scrubs a
+/// configured secret anywhere it survives sanitizing — in the
+/// path or in a non-sensitive-named query value such as
+/// `?u=<secret>` — which `sanitize_url` alone would store.
+fn clean_feed_url(url: &str, secrets: &[&str]) -> String {
+    crate::diagnostics::redact_line(&sanitize_url(url), secrets)
 }
 
 /// Sanitize free text: diagnostics redaction (known secrets,
@@ -337,13 +352,16 @@ pub fn filter<'a>(entries: &'a [Entry], category: Option<&str>) -> Vec<&'a Entry
         .collect()
 }
 
-/// Format entries (newest first) as plain text for copy/export.
-pub fn format_entries(entries: &[Entry]) -> String {
+/// Format entries (newest first) as plain text for
+/// copy/export, at `offset_secs` east of UTC (the app passes
+/// its local offset, so displayed times are local, never
+/// unlabeled UTC).
+pub fn format_entries_at(entries: &[Entry], offset_secs: i64) -> String {
     let mut out = String::new();
     for e in entries.iter().rev() {
         out.push_str(&format!(
             "[{}] {} — {}\n",
-            format_ts(e.ts),
+            format_ts_at(e.ts, offset_secs),
             e.category,
             if e.feed_title.is_empty() {
                 e.feed_url.as_str()
@@ -359,14 +377,19 @@ pub fn format_entries(entries: &[Entry]) -> String {
     out
 }
 
-/// One entry as plain text (copy of a single row).
-pub fn format_entry(e: &Entry) -> String {
-    format_entries(std::slice::from_ref(e))
+/// One entry as plain text (copy/details of a single row) at
+/// `offset_secs` east of UTC.
+pub fn format_entry_at(e: &Entry, offset_secs: i64) -> String {
+    format_entries_at(std::slice::from_ref(e), offset_secs)
 }
 
-/// UTC `YYYY-MM-DD HH:MM:SS` for an epoch second (no date
-/// dependency; civil-from-days algorithm).
-pub fn format_ts(ts: i64) -> String {
+/// `YYYY-MM-DD HH:MM:SS` for an epoch second at
+/// `offset_secs` east of UTC (no date dependency;
+/// civil-from-days algorithm). Callers displaying the result
+/// pass the local offset; there is deliberately no UTC-only
+/// wrapper, so no user-visible path can show unlabeled UTC.
+pub fn format_ts_at(ts: i64, offset_secs: i64) -> String {
+    let ts = ts.saturating_add(offset_secs);
     let days = ts.div_euclid(86_400);
     let secs = ts.rem_euclid(86_400);
     let (h, mi, s) = (secs / 3600, (secs % 3600) / 60, secs % 60);
@@ -516,22 +539,56 @@ mod tests {
         assert_eq!(imp.len(), 1);
         assert_eq!(imp[0].message, "a");
         assert_eq!(filter(&entries, None).len(), 2);
-        let text = format_entries(&entries);
+        let text = format_entries_at(&entries, 3600);
         // Newest first.
         assert!(
             text.find("\n    b\n").unwrap() < text.find("\n    a\n").unwrap(),
             "{text}"
         );
-        assert!(text.contains("2023-11-14 22:13:20"), "{text}");
+        // 22:13:20 UTC at +01:00 is 23:13:20 local.
+        assert!(text.contains("2023-11-14 23:13:20"), "{text}");
         assert!(text.contains("] import "), "{text}");
         assert!(text.contains("] refresh "), "{text}");
+        // format_entry_at agrees for a single row.
+        assert!(
+            format_entry_at(&entries[0], 3600).contains("2023-11-14 23:13:20"),
+            "{}",
+            format_entry_at(&entries[0], 3600)
+        );
     }
 
     #[test]
-    fn format_ts_matches_known_epoch() {
-        assert_eq!(format_ts(0), "1970-01-01 00:00:00");
-        assert_eq!(format_ts(1_700_000_000), "2023-11-14 22:13:20");
-        assert_eq!(format_ts(951_782_400), "2000-02-29 00:00:00");
+    fn format_ts_at_matches_known_epoch() {
+        assert_eq!(format_ts_at(0, 0), "1970-01-01 00:00:00");
+        assert_eq!(format_ts_at(1_700_000_000, 0), "2023-11-14 22:13:20");
+        assert_eq!(format_ts_at(951_782_400, 0), "2000-02-29 00:00:00");
+    }
+
+    #[test]
+    fn format_ts_at_crosses_midnight_with_each_offset_sign() {
+        // 2023-11-14 22:13:20 UTC.
+        let ts = 1_700_000_000;
+        // Positive offset crosses forward into the next day.
+        assert_eq!(format_ts_at(ts, 2 * 3600), "2023-11-15 00:13:20");
+        assert_eq!(format_ts_at(ts, 3600), "2023-11-14 23:13:20");
+        // Negative offset crosses back into the previous day.
+        assert_eq!(format_ts_at(ts, -23 * 3600), "2023-11-13 23:13:20");
+        assert_eq!(format_ts_at(ts, -5 * 3600), "2023-11-14 17:13:20");
+        // The epoch itself crosses the year boundary backwards.
+        assert_eq!(format_ts_at(0, -3600), "1969-12-31 23:00:00");
+        assert_eq!(format_ts_at(0, 3600), "1970-01-01 01:00:00");
+    }
+
+    #[test]
+    fn clean_feed_url_redacts_secret_in_path_and_query() {
+        let secret = "configuredsecret";
+        let out = clean_feed_url(
+            &format!("https://h.test/{secret}/feed?u={secret}&lang=en"),
+            &[secret],
+        );
+        assert!(!out.contains(secret), "{out}");
+        assert!(out.contains("lang=en"), "{out}");
+        assert!(out.starts_with("https://h.test/"), "{out}");
     }
 
     #[test]
@@ -550,7 +607,11 @@ mod tests {
         record(
             CATEGORY_IMPORT,
             "My Feed",
-            "https://user:p%40ss@h.test/feed?token=tok12345&sig=sigval&lang=en",
+            // A configured secret in the URL path and in a
+            // non-sensitive-named query value (`?u=`) must be
+            // scrubbed from the stored URL field too, not only
+            // from the message/title.
+            "https://user:p%40ss@h.test/configuredsecret/feed?token=tok12345&sig=sigval&u=configuredsecret&lang=en",
             "import failed for configuredsecret at https://a:b@h.test/x?password=hunter2",
         );
         let raw = std::fs::read_to_string(&path).unwrap();
