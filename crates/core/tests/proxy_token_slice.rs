@@ -48,10 +48,9 @@ fn get(port: u16, path: &str) -> String {
 }
 
 fn wrong_token(token: &str) -> String {
-    if token.starts_with('0') {
-        format!("1{}", &token[1..])
-    } else {
-        format!("0{}", &token[1..])
+    match token.strip_prefix('0') {
+        Some(rest) => format!("1{rest}"),
+        None => format!("0{}", &token[1..]),
     }
 }
 
