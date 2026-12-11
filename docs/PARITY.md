@@ -7336,8 +7336,14 @@ the brew ffmpeg/ffprobe. Python's Windows build bundles
 no ffmpeg (it is found on the system at runtime), but the
 smoke contract below requires all four tools resolvable
 from the package under a minimal PATH, so the Windows leg
-stages the gyan.dev static essentials ffmpeg/ffprobe
-instead — a recorded, deliberate superset of Python's
+stages a pinned, checksum-verified BtbN (FFmpeg-Builds) GPL
+shared ffmpeg/ffprobe plus their DLLs instead (gyan.dev
+static essentials until 2026-12-11, when gyan.dev returned
+503 to GitHub runners seven times on the v0.1.143 leg; the
+pin is a month-end autobuild because upstream prunes daily
+ones, GPL because the cast relay encodes libx264, and the
+workflow proves libx264/AAC HLS, equalizer MP3, PCM and
+ffprobe with real encodes before packaging) — a recorded, deliberate superset of Python's
 Windows layout in the direction of a self-contained
 package. The app's own precedence is unchanged: the
 managed yt-dlp/ffmpeg copies in the data dir still win
