@@ -27,7 +27,7 @@ fn port_path_token(url: &str) -> (u16, String, String) {
     let (host_port, path) = after_host.split_once('/').unwrap();
     let port: u16 = host_port.rsplit(':').next().unwrap().parse().unwrap();
     let token = path
-        .strip_prefix("/t/")
+        .strip_prefix("t/")
         .and_then(|rest| rest.split('/').next())
         .unwrap_or("")
         .to_string();
