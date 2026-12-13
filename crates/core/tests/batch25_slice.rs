@@ -756,6 +756,91 @@ fn macrumors_footer_anchors_cut_across_line_breaks() {
 }
 
 #[test]
+fn macrumors_google_search_callout_is_cut() {
+    // Owner's report (2026-12-13): MacRumors articles end with
+    // "See more MacRumors in Google Search:". The live page
+    // puts that line in a post-article storyCallout block
+    // (an A/B pair with the weekly-newsletter callout) right
+    // before the Popular Stories rail, so the rail cut left
+    // the callout trailing the body.
+    let body = "The new display looks as good as you would expect from a laptop at this price, with true blacks and no bloom around bright highlights on dark scenes. ".repeat(3);
+    let url = "https://www.macrumors.com/2026/12/13/two-new-apple-pencils-in-2027-rumor/";
+    // Own paragraph, before the rail.
+    let trailed = format!(
+        "{body}\n\nSee more MacRumors in Google Search:\n\nPopular Stories\n\nRIP, MacBook Ultra trailing junk"
+    );
+    let out = pp(&trailed, url);
+    assert!(out.contains("true blacks and no bloom"), "body lost: {out}");
+    assert!(
+        !out.contains("Google Search"),
+        "google callout survived: {out}"
+    );
+    assert!(!out.contains("Popular Stories"), "rail survived: {out}");
+    // Glued onto the last body text with no paragraph break.
+    let glued = format!("{body}See more MacRumors in Google Search:");
+    let out2 = pp(&glued, url);
+    assert!(
+        out2.contains("true blacks and no bloom"),
+        "body lost: {out2}"
+    );
+    assert!(
+        !out2.contains("Google Search"),
+        "glued callout survived: {out2}"
+    );
+    // Split across lines, as extraction emits blocks.
+    let split = format!("{body}Some trailing body words.\nSee more MacRumors in\nGoogle Search:");
+    let out3 = pp(&split, url);
+    assert!(out3.contains("trailing body words"), "body lost: {out3}");
+    assert!(
+        !out3.contains("Google Search"),
+        "split callout survived: {out3}"
+    );
+    // The callout's A/B sibling is the same trailing promo.
+    let weekly = format!("{body}\n\nGet weekly top MacRumors stories in your inbox.");
+    let out4 = pp(&weekly, url);
+    assert!(
+        out4.contains("true blacks and no bloom"),
+        "body lost: {out4}"
+    );
+    assert!(
+        !out4.contains("in your inbox"),
+        "newsletter callout survived: {out4}"
+    );
+    // Whole-page extraction and Rich View on the live page
+    // shape: callout sits after </article>, before the rail.
+    let page = format!(
+        "<html><body><main><article><div class=\"js-content\"><p>{body}</p><p>{body}</p></div></article><div class=\"storyCallout--2ePp9-Ko\"><div data-callout=\"newsletter\"><p><label>Get weekly top MacRumors stories in your inbox.</label></p></div><div data-callout=\"favorites\"><p>See more MacRumors in Google Search:</p><div google-favorites-btn=\"\"></div></div></div><div><h2>Popular Stories</h2><p>RIP, MacBook Ultra trailing junk.</p></div></main></body></html>"
+    );
+    let text = article_text(&page, url);
+    assert!(
+        text.contains("true blacks and no bloom"),
+        "body lost: {text}"
+    );
+    assert!(
+        !text.contains("Google Search"),
+        "extracted callout survived: {text}"
+    );
+    assert!(
+        !text.contains("in your inbox"),
+        "extracted newsletter callout survived: {text}"
+    );
+    let rich = blindrss_core::article_html::clean_article_html(&page, url, true);
+    let rich_text = blindrss_core::extract::html_to_text(&rich);
+    assert!(
+        rich_text.contains("true blacks and no bloom"),
+        "rich body lost: {rich_text}"
+    );
+    assert!(
+        !rich_text.contains("Google Search"),
+        "rich callout survived: {rich_text}"
+    );
+    assert!(
+        !rich_text.contains("in your inbox"),
+        "rich newsletter callout survived: {rich_text}"
+    );
+}
+
+#[test]
 fn windowslatest_caption_credit_and_syndication_line_are_dropped() {
     // Captions (with "Credit: Windows Latest") come from
     // figcaptions and die with them; the trailing "The post

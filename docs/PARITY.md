@@ -9616,3 +9616,30 @@ yt-dlp remains deliberately on the nightly channel. Tests:
 ffmpeg_pinned_slice (checksum mismatch refuses and preserves
 an existing install, verified install swaps in with LICENSE,
 arch mapping including the no-build case).
+
+## MacRumors Google Search storyCallout — v0.1.145
+
+Owner's report (2026-12-13): MacRumors articles end with "See more
+MacRumors in Google Search:". Audit on the live page
+(https://www.macrumors.com/2026/12/13/two-new-apple-pencils-in-2027-rumor/):
+the line sits in a new post-article `storyCallout` block after
+`</article>` and before the Popular Stories rail — an A/B pair whose
+other variant is "Get weekly top MacRumors stories in your inbox.",
+with a browser script removing one at random. Whole-page extraction
+carried both, and `strip_macrumors_boilerplate` cut only at the rail,
+leaving the callout trailing the body in the plain reader and in
+Miniflux server-scraped bodies shown through the display strip. The
+RSS feed body itself is clean (verified live), and Rich View already
+excluded the block because the publisher-body reconstruction keeps
+only the in-article js-content container. Fix: two whitespace-tolerant
+anchors (the Google Search line with its colon, and the weekly
+sentence) join the existing footer anchors in
+`strip_macrumors_boilerplate`, so plain extraction, feed-text
+postprocessing and the Miniflux display strip all cut the callout
+wherever it glues, splits across lines, or trails before the rail.
+Tests: `macrumors_google_search_callout_is_cut` (batch25_slice:
+paragraph, glued and line-split forms, the weekly sibling, and
+whole-page extraction plus Rich View on the live page shape), and a
+one-off probe against the saved live HTML of the reported article
+extracted clean in both readers with the body intact (probe removed
+after verification).

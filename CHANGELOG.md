@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.145
+
+- MacRumors articles no longer end with a "See more MacRumors in Google Search:" line (or its weekly newsletter variant). The site now puts that prompt in a block right after the article, before its Popular Stories rail, and it was trailing the article text in the plain reader and in server-scraped Miniflux bodies. It is cut wherever it appears, glued to the last paragraph or split across lines; already-stored articles are cleaned when displayed.
+
 ## 0.1.144
 
 - The automatic ffmpeg download that runs when ffmpeg is missing is now pinned and verified. On Windows, if the winget install is unavailable, BlindRSS downloads one exact ffmpeg build (the same pinned build the release packages carry) and checks its SHA-256 fingerprint before installing anything; on Linux it downloads the matching build for your processor (x86-64 or ARM64) the same way, and a processor with no matching build now gets a clear message instead of the wrong binary. A download that fails the fingerprint check is refused and any ffmpeg you already have is left completely untouched, and the new copy is only swapped in once it is complete, with its licence file kept beside the programs. Nothing changes when ffmpeg is already installed, and yt-dlp still updates to its newest nightly build as before.

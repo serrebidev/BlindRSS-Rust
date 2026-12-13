@@ -691,6 +691,16 @@ static MACRUMORS_SUPPORT_RE: LazyLock<Regex> = LazyLock::new(|| {
     )
     .unwrap()
 });
+/// The post-article storyCallout pair (owner's report,
+/// 2026-12-13): an A/B block after the article, before the
+/// Popular Stories rail, so the rail cut left whichever
+/// variant trailed the body — the Google Search favorites
+/// prompt or the weekly-newsletter line.
+static MACRUMORS_GOOGLE_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"See\s+more\s+MacRumors\s+in\s+Google\s+Search\s*:").unwrap());
+static MACRUMORS_WEEKLY_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"Get\s+weekly\s+top\s+MacRumors\s+stories\s+in\s+your\s+inbox\.?").unwrap()
+});
 
 /// MacRumors (Brandon's report, 2026-11-08): the generic
 /// engines read the whole page, so the "Popular Stories"
@@ -771,6 +781,12 @@ pub fn strip_macrumors_boilerplate(text: &str) -> String {
         note(hit.start());
     }
     if let Some(hit) = MACRUMORS_SUPPORT_RE.find(&kept) {
+        note(hit.start());
+    }
+    if let Some(hit) = MACRUMORS_GOOGLE_RE.find(&kept) {
+        note(hit.start());
+    }
+    if let Some(hit) = MACRUMORS_WEEKLY_RE.find(&kept) {
         note(hit.start());
     }
     if let Some(c) = byte_cut
