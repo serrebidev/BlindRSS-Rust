@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.147
+
+- Skip Silence no longer announces itself. The player still detects silent spans and jumps over them exactly as before, and the status bar still shows the skip, but it no longer speaks "Skipped silence" every time it jumps — several times in a single episode, it talked over the audio it was cleaning up. SponsorBlock skips keep their spoken announcement, and there is no setting to change: silence skips are simply never spoken.
+
 ## 0.1.146
 
 - The player no longer talks over your audio. Seeking with Control+Left and Control+Right no longer speaks "Elapsed, Remaining, Total" on every press, Control+Up and Control+Down no longer speak the volume each time, and Control+P no longer speaks Playing or Paused — the position and volume are still shown in the status bar and the player's time readout whenever you want them. These three announcements are now off unless you turn them on, like the refresh alerts: Settings, Notifications, Announcements has Playback status, Position after seeking and Volume change rows, each settable to None, Only speech, Only Braille or Speech and Braille. If you saved settings since these rows appeared, your saved Speech and Braille choice for them is treated as the old default it was and switched off; setting any of them again in Settings turns it back on for good.
