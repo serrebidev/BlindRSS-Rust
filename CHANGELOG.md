@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.146
+
+- The player no longer talks over your audio. Seeking with Control+Left and Control+Right no longer speaks "Elapsed, Remaining, Total" on every press, Control+Up and Control+Down no longer speak the volume each time, and Control+P no longer speaks Playing or Paused — the position and volume are still shown in the status bar and the player's time readout whenever you want them. These three announcements are now off unless you turn them on, like the refresh alerts: Settings, Notifications, Announcements has Playback status, Position after seeking and Volume change rows, each settable to None, Only speech, Only Braille or Speech and Braille. If you saved settings since these rows appeared, your saved Speech and Braille choice for them is treated as the old default it was and switched off; setting any of them again in Settings turns it back on for good.
+
 ## 0.1.145
 
 - MacRumors articles no longer end with a "See more MacRumors in Google Search:" line (or its weekly newsletter variant). The site now puts that prompt in a block right after the article, before its Popular Stories rail, and it was trailing the article text in the plain reader and in server-scraped Miniflux bodies. It is cut wherever it appears, glued to the last paragraph or split across lines; already-stored articles are cleaned when displayed.

@@ -115,7 +115,7 @@ Base-interface method groups (54) and where they stand in Rust core:
 | Metadata enrichment | metadata_enrich.py | **done** (v0.1.18: core/enrich.rs — meta tags + JSON-LD author/keywords/section; Db::apply_enrichment fills a missing author and merges tags into articles.tags with Python's dedupe/caps; the full-text drain enriches from the fetched page; smart-folder Tag rules read the stored tags) |
 | Media URL resolution | media_url.py; download_formats.py | **partial** — yt-dlp info/stream resolution + download presets done; playback resolution chain ported v0.1.10 (enclosures keep their MIME type, audio/video enclosure preferred over images, yt-dlp gated to Python's supported-site allowlist, page media detection scans stored content then the fetched page, detected media persisted via update_article_media, yt-dlp generic only as last resort — fixes Brandon's Double Tap "Unsupported URL" failure); media_url.py normalize rules landed v0.1.22 (core/media_url.rs, wired into Open Media URL + title_from_url naming); download_formats.py presets **done** v0.1.16 (core/download.rs: 8 named formats, Python's exact selectors + mp3 bitrates) |
 | Article language detect | article_lang.py | **done (v0.1.22)** — core/article_lang.rs: BCP-47 normalize_lang, lang_from_page_html, resolve_content_language priority chain; wired into the Translate action (target normalization + already-in-language check). Content lang marking of the reader itself awaits the rich reader (Phase-6 gate) |
-| Announcements | announcements.py | **partial** — event table + mode resolution ported (v0.1.12, core/announce.rs, Python's normalize_modes semantics); NVDA controller-client speech + Braille backend on Windows (vendored nvdaControllerClient.dll ships in the Windows zip), macOS `say` speech; Settings > Announcements page with per-event mode choices + Test button; wired events: start_update, refresh-complete (general), favorite_toggle, status_toggle, filter_change, playback_speed, media_navigation, sponsor_skip. Rust-only additions (v0.1.108, owner request, BlindRadio model): playback_state, seek_position, volume_change — player Playing/Paused/loading, landed-seek summary + track limits, volume; default both; load failures stay on general. JAWS COM backend landed v0.1.21 (FreedomSci.JawsApi SayString via hand-rolled IDispatch, gated on a live jfw/jaws/fusion process, tried after NVDA exactly as Python; Braille stays NVDA-only as in Python). v0.1.82 ports the accessible-output2 speech layer without the library: Windows speaks through SAPI (sapi::speak, tried after NVDA then JAWS, exactly Python's order) and Linux through spd-say --wait/--cancel with accessible_output2's roles; macOS keeps `say`. Live SAPI dry-run passed (sapi_voice_resolves_without_speaking) |
+| Announcements | announcements.py | **partial** — event table + mode resolution ported (v0.1.12, core/announce.rs, Python's normalize_modes semantics); NVDA controller-client speech + Braille backend on Windows (vendored nvdaControllerClient.dll ships in the Windows zip), macOS `say` speech; Settings > Announcements page with per-event mode choices + Test button; wired events: start_update, refresh-complete (general), favorite_toggle, status_toggle, filter_change, playback_speed, media_navigation, sponsor_skip. Rust-only additions (v0.1.108, owner request, BlindRadio model): playback_state, seek_position, volume_change — player Playing/Paused/loading, landed-seek summary + track limits, volume; default none since v0.1.146 (owner request: the elapsed/remaining/total summary on every Ctrl+Left/Right, the volume percentage on every Ctrl+Up/Down and Playing/Paused on Ctrl+P talked over the audio, and the status bar and player time readout already show position and volume; pre-v0.1.146 saves store "both" for these three from the old factory default, migrated to none once via the `player_default_off_v146` marker in the announcements map — deliberate speech/braille picks in such saves and any post-upgrade re-enable in Settings are honoured); load failures stay on general. JAWS COM backend landed v0.1.21 (FreedomSci.JawsApi SayString via hand-rolled IDispatch, gated on a live jfw/jaws/fusion process, tried after NVDA exactly as Python; Braille stays NVDA-only as in Python). v0.1.82 ports the accessible-output2 speech layer without the library: Windows speaks through SAPI (sapi::speak, tried after NVDA then JAWS, exactly Python's order) and Linux through spd-say --wait/--cancel with accessible_output2's roles; macOS keeps `say`. Live SAPI dry-run passed (sapi_voice_resolves_without_speaking) |
 | Single instance, runtime env, self-test | single_instance.py; runtime_env.py; runtime_self_test.py | **missing** |
 | Platform integration (Windows/macOS) | windows_integration.py; macos_integration.py | **missing** |
 | Screen-reader announcements | screen_reader_announce.py | **partial** — status-bar text; no dedicated announce channel yet |
@@ -9643,3 +9643,31 @@ whole-page extraction plus Rich View on the live page shape), and a
 one-off probe against the saved live HTML of the reported article
 extracted clean in both readers with the body intact (probe removed
 after verification).
+
+## Player announcements opt-in by default — v0.1.146
+
+Owner's report (2026-12-13): during playback, Ctrl+Left/Right
+kept speaking "Elapsed …, Remaining …, Total …" on every seek,
+and the same applied to Ctrl+Up/Down volume and Ctrl+P
+play/pause. The rows already existed (v0.1.108, BlindRadio
+model: `playback_state`, `seek_position`, `volume_change` in
+Settings, Notifications, Announcements) but defaulted to
+"both", and a Settings save wrote that factory "both" into
+config even for untouched rows — so changing the factory
+default alone would not silence an existing install. Since
+v0.1.146 the three player events default to none, like the
+refresh family: the status bar and the player's time readout
+still show every position and volume, so nothing is lost,
+only the talking-over-the-audio stops. A pre-v0.1.146 save
+(no `player_default_off_v146` marker in the announcements
+map) with a stored "both" for a player event migrates to
+none once in `Announcements::from_value`; a deliberate
+"speech"/"braille" pick in such a save stays, and `to_json`
+now writes the marker so a "both" chosen in Settings after
+the upgrade is honoured as deliberate. Every player call
+site already routes through `crate::announce` with these
+event ids (seek summary and seek limits, volume buttons and
+arrow keys, play/pause and hidden-window load states), so
+no player code changed. Tests:
+`player_announcements_are_opt_in_and_old_both_saves_migrate`
+and the updated defaults table in announce_slice.

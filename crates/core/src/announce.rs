@@ -8,7 +8,11 @@
 //! config's "announcements" map: none / speech / braille / both
 //! (the default is both, as in Python — except the refresh
 //! family, which defaults to none per Brandon's 2026-11-07
-//! order: spoken refresh alerts are opt-in).
+//! order: spoken refresh alerts are opt-in — and the player's
+//! own events, playback status / seek position / volume,
+//! which default to none since v0.1.146 at the owner's
+//! request: the status bar already shows position and volume,
+//! so speaking them on every key press is opt-in relief).
 //!
 //! Output paths: Windows speaks and brailles through NVDA's
 //! controller client DLL (the same one Python drives; JAWS's COM
@@ -125,9 +129,15 @@ pub const EVENTS: [Event; 13] = [
     // Appended 2026-11-14 (owner request, BlindRadio's
     // announce-or-not model): the player's own confirmations
     // used to ride the always-on "general" / "media_navigation"
-    // events. Each now has its own row, defaulting to both so
-    // nothing goes quiet until the user turns it off. Appended,
-    // never inserted: settings rows keep their order.
+    // events. Each now has its own row. Appended, never
+    // inserted: settings rows keep their order. They debuted
+    // defaulting to both; since v0.1.146 they default to none
+    // (owner request — the elapsed/remaining/total summary on
+    // every Ctrl+Left/Right, the volume on every Ctrl+Up/Down
+    // and Playing/Paused on Ctrl+P talked over the audio; the
+    // status bar and player time readout still show them).
+    // See `PLAYER_DEFAULT_OFF_MARKER` for the one-time
+    // migration of pre-v0.1.146 saves.
     Event {
         id: "playback_state",
         label: "Playback status",
@@ -145,20 +155,39 @@ pub const EVENTS: [Event; 13] = [
     },
 ];
 
+/// The player events that default to none since v0.1.146
+/// (owner request, see the EVENTS table note).
+const PLAYER_EVENTS_DEFAULT_OFF: [&str; 3] = ["playback_state", "seek_position", "volume_change"];
+
+/// Marker key written into the persisted announcements map by
+/// `to_json` since v0.1.146. Its presence means the map was
+/// saved by a build that already knew the player events
+/// default to none, so a stored "both" for them is a choice
+/// the user made in Settings and must be honoured. Without
+/// it (a pre-v0.1.146 save, where Settings wrote every row
+/// including untouched ones), a stored "both" for a player
+/// event is the old factory default talking and migrates to
+/// none once — see `from_value`. Python's normalize_modes
+/// drops unknown keys, so a Python save dropping the marker
+/// only re-runs this harmless migration.
+const PLAYER_DEFAULT_OFF_MARKER: &str = "player_default_off_v146";
+
 /// An event's factory default. Python defaults every event to
 /// both; Brandon's standing order (2026-11-07) overrides that
 /// for the refresh family — start, stop and result — which
 /// default to none so a refresh stays silent unless the user
-/// turns the alerts on in Settings.
+/// turns the alerts on in Settings. The player events join
+/// them since v0.1.146 (owner request).
 fn event_default(id: &str) -> Mode {
     match id {
         "start_update" | "stop_update" | "refresh_complete" => Mode::None,
+        _ if PLAYER_EVENTS_DEFAULT_OFF.contains(&id) => Mode::None,
         _ => Mode::Both,
     }
 }
 
 /// Per-event modes resolved from config (defaults per
-/// `event_default`: both, refresh family none).
+/// `event_default`: both, refresh family and player events none).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Announcements {
     modes: Vec<Mode>,
@@ -186,13 +215,28 @@ impl Announcements {
         let Some(obj) = raw.and_then(|v| v.as_object()) else {
             return out;
         };
+        // One-time v0.1.146 migration: a save from before the
+        // player events defaulted to none has no marker, and
+        // Settings wrote every row on save — so a stored
+        // "both" for a player event there is the old factory
+        // default, not a choice. Migrate it to none. A stored
+        // "speech"/"braille" was a deliberate pick and stays;
+        // once `to_json` writes the marker, "both" is honoured
+        // as the deliberate re-enable it then is.
+        let migrated = !obj.contains_key(PLAYER_DEFAULT_OFF_MARKER);
         for (i, ev) in EVENTS.iter().enumerate() {
             if let Some(mode) = obj
                 .get(ev.id)
                 .and_then(|v| v.as_str())
                 .and_then(Mode::parse)
             {
-                out.modes[i] = mode;
+                out.modes[i] =
+                    if migrated && mode == Mode::Both && PLAYER_EVENTS_DEFAULT_OFF.contains(&ev.id)
+                    {
+                        Mode::None
+                    } else {
+                        mode
+                    };
             }
         }
         out
@@ -223,6 +267,9 @@ impl Announcements {
     }
 
     /// The full map as a JSON object, for persisting to config.
+    /// Carries `PLAYER_DEFAULT_OFF_MARKER` so a later load can
+    /// tell a deliberate player-event "both" from a migrated
+    /// pre-v0.1.146 default (see `from_value`).
     pub fn to_json(&self) -> Value {
         let mut map = serde_json::Map::new();
         for (i, ev) in EVENTS.iter().enumerate() {
@@ -231,6 +278,10 @@ impl Announcements {
                 Value::String(self.modes[i].as_str().into()),
             );
         }
+        map.insert(
+            PLAYER_DEFAULT_OFF_MARKER.to_string(),
+            Value::String("true".into()),
+        );
         Value::Object(map)
     }
 
