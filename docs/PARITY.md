@@ -4479,6 +4479,22 @@ progress set is a prefix of the final set (progress
 converges, never contradicts). Production code unchanged;
 the player consumes the scan's return value, not progress,
 for the final ranges.
+**Silence skips no longer announced (v0.1.147, owner
+report 2026-12-14):** the player tick applied silence and
+SponsorBlock skips through one path that announced every
+skip under the `sponsor_skip` event, so a podcast with
+several silent spans spoke "Skipped silence" over the
+playback each time. Deliberate divergence from that
+shared path (Python parity yields to the owner's order,
+as with the v0.1.146 player events): the tick's skip is
+now a `SkipSeek` carrying an `announce` flag — the
+silence policy's skip is built with `announce: false`,
+so the detection, the seek and the status-bar text are
+unchanged and nothing is spoken; SponsorBlock skips keep
+`announce: true`. No setting gates it. Regression test:
+`silence_skips_seek_without_announcing` in the app test
+module; the core silence suites still pin detection and
+the skip policy itself.
 ## Audit 8 Task 22 resolution — range recovery, playback cache and download parity (M03, M04, M16, M17, M18, M19, M20, S12) (2026-11-04)
 
 **M03 (refused probes poisoned the session) — fixed.**

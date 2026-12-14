@@ -204,6 +204,22 @@ struct SkipRange {
     uuid: String,
 }
 
+/// A skip the player tick applies in one pass: seek to
+/// `end`, show `label` in the status bar, and speak the
+/// label only when `announce` is set. SponsorBlock skips
+/// speak (the `sponsor_skip` event); silence skips never
+/// do — owner request 2026-12-14: Skip Silence detecting
+/// and jumping over a silent span several times in one
+/// episode talked over the playback every time. The
+/// detection, the seek and the status text stay; only
+/// the spoken notice goes, and it goes unconditionally
+/// (no setting turns it back on).
+struct SkipSeek {
+    end: i64,
+    label: String,
+    announce: bool,
+}
+
 /// The already-skipped key for a range: its SponsorBlock
 /// UUID (the start-time fallback is defensive only now).
 fn skip_key(range: &SkipRange) -> String {
@@ -2694,7 +2710,7 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
         // (the only writer; MSAA callbacks only read it).
         seek_pos_t.store(pos, std::sync::atomic::Ordering::Relaxed);
         seek_len_t.store(len, std::sync::atomic::Ordering::Relaxed);
-        let mut seek_to: Option<(i64, String)> = None;
+        let mut seek_to: Option<SkipSeek> = None;
         let mut reseek_to: Option<i64> = None;
         let mut queue_load = None;
         let mut queue_error: Option<String> = None;
@@ -3002,7 +3018,13 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
                     };
                     if let Some(target) = s.silence.evaluate(&ranges, pos, now, &ctx) {
                         s.silence.note_app_seek(target, pos, now);
-                        seek_to = Some((target, "Skipped silence".to_string()));
+                        // Silent by design (see SkipSeek):
+                        // the jump happens, nothing is spoken.
+                        seek_to = Some(SkipSeek {
+                            end: target,
+                            label: "Skipped silence".to_string(),
+                            announce: false,
+                        });
                     }
                 }
             }
@@ -3022,7 +3044,11 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
                 .map(|r| (skip_key(r), r.end_ms, r.label.clone()));
             if let Some((key, end, label)) = hit {
                 s.skipped.insert(key);
-                seek_to = Some((end, label));
+                seek_to = Some(SkipSeek {
+                    end,
+                    label,
+                    announce: true,
+                });
             }
             // Chapter crossing announcements while playing.
             let (chapters_now, starts_now) = chapters_tick.borrow().clone();
@@ -3069,10 +3095,15 @@ fn create_session(article: &Article) -> Rc<SessionControl> {
                 }
             }
         }
-        if let Some((end, label)) = seek_to {
-            m.seek(end, SeekMode::FromStart);
-            frame_tick.set_status_text(&label, 0);
-            crate::announce("sponsor_skip", &label);
+        if let Some(skip) = seek_to {
+            m.seek(skip.end, SeekMode::FromStart);
+            frame_tick.set_status_text(&skip.label, 0);
+            // Only SponsorBlock skips speak. A silence skip
+            // (announce=false) seeks and updates the status
+            // bar without a word (see SkipSeek).
+            if skip.announce {
+                crate::announce("sponsor_skip", &skip.label);
+            }
         }
         if let Some(target) = reseek_to {
             // The silence policy's landing re-seek: silent,

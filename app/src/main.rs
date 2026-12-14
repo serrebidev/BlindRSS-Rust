@@ -14189,6 +14189,44 @@ mod ui_parity_tests {
     }
 
     #[test]
+    fn silence_skips_seek_without_announcing() {
+        // Owner report 2026-12-14: with Skip Silence on,
+        // every silent span the player jumped over was
+        // announced ("Skipped silence", spoken under the
+        // sponsor_skip event) — several times per episode,
+        // talking over the playback. The detection and the
+        // jump stay; the spoken notice is gone for silence,
+        // unconditionally. SponsorBlock skips keep their
+        // announcement. (Detection itself is covered by the
+        // core silence suites; this guards the player's
+        // wiring of the two.)
+        let player = std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/player.rs"),
+        )
+        .unwrap();
+        assert!(
+            player.contains("s.silence.evaluate(&ranges, pos, now, &ctx)"),
+            "the silence policy must still evaluate ranges in the tick"
+        );
+        assert!(
+            player.contains("label: \"Skipped silence\".to_string(),\n                            announce: false,"),
+            "the silence skip must be built as a non-announcing SkipSeek"
+        );
+        assert!(
+            player.contains("if skip.announce {"),
+            "the tick must gate the skip announcement on SkipSeek.announce"
+        );
+        assert!(
+            !player.contains("crate::announce(\"sponsor_skip\", &label)"),
+            "the old unconditional skip announcement must not return"
+        );
+        assert!(
+            player.contains("announce: true,"),
+            "SponsorBlock skips keep their announcement"
+        );
+    }
+
+    #[test]
     fn modeless_windows_bind_escape_to_close() {
         // The modeless windows (article, player, help, cast)
         // get no Esc from wx either: each binds CHAR_HOOK and
