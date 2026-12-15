@@ -14206,10 +14206,12 @@ mod ui_parity_tests {
         // announcement. (Detection itself is covered by the
         // core silence suites; this guards the player's
         // wiring of the two.)
+        // CRLF on Windows checkouts would break the multi-line match.
         let player = std::fs::read_to_string(
             std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/player.rs"),
         )
-        .unwrap();
+        .unwrap()
+        .replace("\r\n", "\n");
         assert!(
             player.contains("s.silence.evaluate(&ranges, pos, now, &ctx)"),
             "the silence policy must still evaluate ranges in the tick"
