@@ -841,6 +841,63 @@ fn macrumors_google_search_callout_is_cut() {
 }
 
 #[test]
+fn macrumors_feed_body_trailer_and_linkbacks_are_cut() {
+    // Owner's report (2026-12-14): MacRumors articles end with
+    // "Related Roundups: iOS 27, iPadOS 27", "Related Forum: iOS
+    // 27", "This article, "..." first appeared on MacRumors.com"
+    // and "Discuss this article in our forums". That is the RSS
+    // feed body's own trailer (live feed, iOS 27.3 features guide),
+    // shown whenever the reader displays the feed body.
+    let url = "https://www.macrumors.com/guide/ios-27-3-features/";
+    let feed_html = r#"Apple released iOS 27.3, introducing a long list of new features across the system and its built-in apps.<br/>
+<h2 id="security_fixes">Security Fixes</h2>
+<br/>
+iOS 27.3 and iPadOS 27.3 <a href="https://support.apple.com/en-us/150141">address over 130 security vulnerabilities</a>, and Apple didn't say any of them were actively exploited.<div class="linkback">Related Roundups: <a href="https://www.macrumors.com/roundup/ios-27/">iOS 27</a>, <a href="https://www.macrumors.com/roundup/ipados-27/">iPadOS 27</a></div><div class="linkback">Tag: <a href="https://www.macrumors.com/guide/app-store/">App Store</a></div><div class="linkback">Related Forum: <a href="https://forums.macrumors.com/forums/ios-27.251">iOS 27</a></div><br/>This article, &quot;<a href="https://www.macrumors.com/guide/ios-27-3-features/">iOS 27.3 Features: Everything New in iOS 27.3</a>&quot; first appeared on <a href="https://www.macrumors.com">MacRumors.com</a><br/><br/><a href="https://forums.macrumors.com/threads/ios-27-3-features-everything-new-in-ios-27-3.2496597/">Discuss this article</a> in our forums<br/><br/>"#;
+    let junk = [
+        "Related Roundups",
+        "Related Forum",
+        "Tag: App Store",
+        "first appeared on",
+        "Discuss this article",
+        "in our forums",
+    ];
+    let text = blindrss_core::extract::html_to_text(feed_html);
+    assert!(text.contains("first appeared on"), "fixture shape: {text}");
+    // Plain reader: the display strip and the extraction
+    // postprocess both run strip_macrumors_boilerplate.
+    for out in [
+        blindrss_core::postprocess::strip_macrumors_boilerplate(&text),
+        pp(&text, url),
+    ] {
+        assert!(out.contains("actively exploited"), "body lost: {out}");
+        assert!(out.contains("Security Fixes"), "body lost: {out}");
+        for j in junk {
+            assert!(!out.contains(j), "{j:?} survived: {out}");
+        }
+    }
+    // Rich View of the feed body.
+    let rich = blindrss_core::article_html::rich_article_from_feed(
+        url, feed_html, "iOS 27.3", "", "", "", "", "en",
+    )
+    .expect("rich feed render");
+    let rich_text = blindrss_core::extract::html_to_text(&rich);
+    assert!(
+        rich_text.contains("actively exploited"),
+        "rich body lost: {rich_text}"
+    );
+    for j in junk {
+        assert!(!rich_text.contains(j), "rich {j:?} survived: {rich_text}");
+    }
+    // A body line that merely starts "Tag:" mid-article stays:
+    // only the trailing linkback run goes.
+    let mid = "Intro paragraph.\nTag: this line is body text.\nClosing paragraph.";
+    assert_eq!(
+        blindrss_core::postprocess::strip_macrumors_boilerplate(mid),
+        mid
+    );
+}
+
+#[test]
 fn windowslatest_caption_credit_and_syndication_line_are_dropped() {
     // Captions (with "Credit: Windows Latest") come from
     // figcaptions and die with them; the trailing "The post

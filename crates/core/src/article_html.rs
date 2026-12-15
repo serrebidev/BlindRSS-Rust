@@ -1705,7 +1705,40 @@ fn sanitize(fragment: &str, base_url: &str) -> String {
 // Full render (Python render_full_article_html, standard path)
 // ---------------------------------------------------------------------------
 
+/// MacRumors feed bodies end, after their `linkback` divs, with
+/// bare top-level `This article, "<a>title</a>" first appeared on
+/// <a>MacRumors.com</a><br/><br/><a>Discuss this article</a> in our
+/// forums` (owner's report, 2026-12-14). The text path cuts it in
+/// `strip_macrumors_boilerplate`; cut it from the feed HTML here,
+/// only when nothing but links and breaks follows, so no open
+/// element loses its close.
+static MACRUMORS_FEED_TRAILER_HTML_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"(?is)This\s+article,\s.{0,800}?first\s+appeared\s+on\s+(?:<a\b[^>]*>\s*)?MacRumors\.com",
+    )
+    .unwrap()
+});
+static TAG_NAME_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"</?\s*([a-zA-Z][a-zA-Z0-9]*)").unwrap());
+
+fn cut_macrumors_feed_trailer<'a>(html: &'a str, url: &str) -> std::borrow::Cow<'a, str> {
+    if !crate::postprocess::host_matches(url, "macrumors.com") {
+        return html.into();
+    }
+    let Some(m) = MACRUMORS_FEED_TRAILER_HTML_RE.find(html) else {
+        return html.into();
+    };
+    let tail_is_links_only = TAG_NAME_RE
+        .captures_iter(&html[m.start()..])
+        .all(|c| matches!(c[1].to_ascii_lowercase().as_str(), "a" | "br"));
+    if m.start() == 0 || !tail_is_links_only {
+        return html.into();
+    }
+    html[..m.start()].into()
+}
+
 fn feed_fallback_html(fallback_html: &str, url: &str) -> String {
+    let fallback_html = &*cut_macrumors_feed_trailer(fallback_html, url);
     let cleaned = clean_article_html(fallback_html, url, false);
     if !cleaned.is_empty() {
         return cleaned;
@@ -2023,7 +2056,8 @@ fn render_rich_article_impl(
     // and never for a structured YouTube reconstruction (Python
     // render_full_article_html excludes both).
     if !fallback_html.is_empty() && !structured_youtube && !is_github_page_url(url) {
-        let feed_body = clean_article_html(fallback_html, url, false);
+        let feed_body =
+            clean_article_html(&cut_macrumors_feed_trailer(fallback_html, url), url, false);
         if !feed_body.is_empty() {
             let body_len = char_len(&norm(&leaf_text(&body)));
             let feed_len = char_len(&norm(&leaf_text(&feed_body)));

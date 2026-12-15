@@ -1177,23 +1177,29 @@ pub(crate) fn local_utc_offset_secs() -> i64 {
 /// rail (2026-11-09) — and the extraction postprocess never
 /// sees stored bodies. Run the evidenced site strip here at
 /// display time; the database keeps the raw server text.
-/// Local publisher bodies are untouched, and only MacRumors
-/// is gated: other hosts stay raw until a report evidences
-/// their server chrome.
+/// Only MacRumors is gated: other hosts stay raw until a
+/// report evidences their server chrome. MacRumors' own RSS
+/// bodies (any provider, local too) end with linkback lines
+/// and a "first appeared on MacRumors.com" trailer (owner's
+/// report, 2026-12-14), so its strip runs for every feed.
 ///
 /// The Atlantic's own feed bodies (any provider, local too)
 /// carry its "[Read: ...]" / "[Author: headline]" cards
 /// mid-text; the text view showed them raw because a feed
 /// body never reaches the extraction postprocess (Brandon's
 /// report, 2026-11-13).
-pub(crate) fn hosted_body_for_display(feed_id: &str, article_url: &str, body_text: &str) -> String {
+pub(crate) fn hosted_body_for_display(
+    _feed_id: &str,
+    article_url: &str,
+    body_text: &str,
+) -> String {
     if blindrss_core::postprocess::host_matches(article_url, "theatlantic.com") {
         blindrss_core::postprocess::strip_atlantic_cards_keep_layout(body_text)
     } else if blindrss_core::postprocess::host_matches(article_url, "windowslatest.com") {
         // Feed bodies end "The post ... appeared first on Windows
         // Latest" (Brandon's report, 2026-11-13).
         blindrss_core::postprocess::strip_windowslatest_footer_keep_layout(body_text)
-    } else if feed_id.starts_with("miniflux:") && article_url.contains("macrumors.com") {
+    } else if article_url.contains("macrumors.com") {
         blindrss_core::postprocess::strip_macrumors_boilerplate(body_text)
     } else {
         body_text.to_string()
@@ -15231,6 +15237,21 @@ mod ui_parity_tests {
             dialogs.contains("hosted_body_for_display("),
             "article history bypasses the display strip"
         );
+    }
+
+    #[test]
+    fn macrumors_local_feed_body_trailer_is_stripped_for_display() {
+        // Owner's report (2026-12-14): MacRumors' own RSS bodies end
+        // with linkback lines and a "first appeared on" trailer, so
+        // the display strip runs for local feeds, not only Miniflux.
+        let body = "Apple didn't say any were exploited.\nRelated Roundups: iOS 27, iPadOS 27\nRelated Forum: iOS 27\n\nThis article, \"iOS 27.3 Features\" first appeared on MacRumors.com\n\nDiscuss this article in our forums";
+        let url = "https://www.macrumors.com/guide/ios-27-3-features/";
+        for feed in ["42", "miniflux:7"] {
+            assert_eq!(
+                crate::hosted_body_for_display(feed, url, body),
+                "Apple didn't say any were exploited."
+            );
+        }
     }
 
     #[test]

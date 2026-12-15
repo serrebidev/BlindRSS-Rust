@@ -9687,3 +9687,34 @@ arrow keys, play/pause and hidden-window load states), so
 no player code changed. Tests:
 `player_announcements_are_opt_in_and_old_both_saves_migrate`
 and the updated defaults table in announce_slice.
+
+## MacRumors feed-body trailer and linkbacks — v0.1.148
+
+Owner's report (2026-12-14): MacRumors articles end with "Related
+Roundups: iOS 27, iPadOS 27", "Related Forum: iOS 27", "This
+article, "iOS 27.3 Features: Everything New in iOS 27.3" first
+appeared on MacRumors.com" and "Discuss this article in our forums"
+(example https://www.macrumors.com/guide/ios-27-3-features/). Audit:
+none of these lines are on the web page; every item of the live RSS
+feed (https://feeds.macrumors.com/MacRumors-All, 20 of 20 items) ends
+its body with `linkback` divs (Related Roundup(s), Related Forum,
+Tag, Buyer's Guide) and that bare top-level trailer. The v0.1.145 note
+above saying the feed body is clean is superseded. The plain reader
+shows the stored feed body until full text replaces it, and
+`hosted_body_for_display` ran `strip_macrumors_boilerplate` only for
+Miniflux bodies, which had no anchor for the trailer anyway; Rich View
+already dropped the `linkback` divs but kept the trailer. Python
+BlindRSS has no handling for either (not ported, fixed here first).
+Fix: `strip_macrumors_boilerplate` cuts at the "This article, ...
+first appeared on MacRumors.com" sentence and at "Discuss this article
+in our forums", then drops the trailing run of linkback-shaped lines
+(only a trailing run, never the first line). The display strip now
+runs it for MacRumors on every provider, local feeds included. Rich
+View cuts the trailer from the raw feed HTML
+(`cut_macrumors_feed_trailer`) in both feed-body paths, only when
+nothing but links and line breaks follows it. Tests:
+`macrumors_feed_body_trailer_and_linkbacks_are_cut` (batch25_slice:
+live feed-body shape through the display strip, the postprocess and
+the Rich View feed render, plus a mid-body "Tag:" line that stays) and
+`macrumors_local_feed_body_trailer_is_stripped_for_display` (app, local
+and Miniflux feed ids).

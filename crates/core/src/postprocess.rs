@@ -701,6 +701,25 @@ static MACRUMORS_GOOGLE_RE: LazyLock<Regex> =
 static MACRUMORS_WEEKLY_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"Get\s+weekly\s+top\s+MacRumors\s+stories\s+in\s+your\s+inbox\.?").unwrap()
 });
+/// The RSS feed body's own trailer (owner's report,
+/// 2026-12-14): every MacRumors feed item ends with
+/// `This article, "<title>" first appeared on MacRumors.com`
+/// and "Discuss this article in our forums", after the
+/// `linkback` lines ([`MACRUMORS_LINKBACK_RE`]).
+static MACRUMORS_FEED_TRAILER_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"(?s)This\s+article,\s.{0,400}?first\s+appeared\s+on\s+MacRumors\.com").unwrap()
+});
+static MACRUMORS_DISCUSS_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"Discuss\s+this\s+article\s+in\s+our\s+forums").unwrap());
+/// One feed `linkback` line: "Related Roundups: iOS 27, iPadOS
+/// 27", "Related Forum: iOS 27", "Tag: App Store", "Buyer's
+/// Guide: iPhone".
+static MACRUMORS_LINKBACK_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(
+        r"^(?:Related\s+(?:Roundups?|Forums?|Guides?)|Tags?|Buyer(?:’|')s\s+Guides?)\s*:\s*\S",
+    )
+    .unwrap()
+});
 
 /// MacRumors (Brandon's report, 2026-11-08): the generic
 /// engines read the whole page, so the "Popular Stories"
@@ -789,15 +808,32 @@ pub fn strip_macrumors_boilerplate(text: &str) -> String {
     if let Some(hit) = MACRUMORS_WEEKLY_RE.find(&kept) {
         note(hit.start());
     }
-    if let Some(c) = byte_cut
-        && c > 0
-    {
-        let out = kept[..c].trim_end().to_string();
-        if !out.is_empty() {
-            return out;
-        }
+    if let Some(hit) = MACRUMORS_FEED_TRAILER_RE.find(&kept) {
+        note(hit.start());
     }
-    kept
+    if let Some(hit) = MACRUMORS_DISCUSS_RE.find(&kept) {
+        note(hit.start());
+    }
+    let out = match byte_cut {
+        Some(c) if c > 0 && !kept[..c].trim_end().is_empty() => kept[..c].trim_end(),
+        _ => kept.as_str(),
+    };
+    drop_trailing_macrumors_linkbacks(out)
+}
+
+/// Drop the run of `linkback` lines that ends the text once the
+/// feed trailer is cut. Only a trailing run, and never the first
+/// line, so a body line that happens to start "Tag:" stays.
+fn drop_trailing_macrumors_linkbacks(text: &str) -> String {
+    let mut keep = text.trim_end();
+    while let Some(nl) = keep.rfind('\n') {
+        let line = keep[nl + 1..].trim();
+        if line.chars().count() > 200 || !MACRUMORS_LINKBACK_RE.is_match(line) {
+            break;
+        }
+        keep = keep[..nl].trim_end();
+    }
+    keep.to_string()
 }
 
 /// Windows Latest (Brandon's report, 2026-11-08): every
