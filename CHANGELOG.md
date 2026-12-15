@@ -9,6 +9,7 @@ same text.
 ## 0.1.148
 
 - MacRumors articles no longer end with "Related Roundups:", "Related Forum:" and "Tag:" lines, the "This article, … first appeared on MacRumors.com" line, or "Discuss this article in our forums". MacRumors adds these to every article in its RSS feed, and they showed whenever the reader displayed the feed's text, for example on long guides like "iOS 27.3 Features: Everything New in iOS 27.3". They are now removed for every account type, including local feeds, in both the plain reader and the Rich View. Articles already stored are cleaned when displayed, and the article text itself is untouched.
+- The RSS Log file is now replaced in one step when a new entry is added, so opening Tools, RSS Log while feeds are refreshing can no longer catch it half-written and show it empty.
 
 ## 0.1.147
 

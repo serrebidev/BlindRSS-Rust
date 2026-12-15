@@ -9602,6 +9602,15 @@ full-text drain arms in `main.rs`. The Python app adds its own
 RSS Log in parallel; the file shape here is not a shared
 contract. NVDA pass on the dialog still wanted from the owner.
 
+v0.1.148: `append_entry` swaps the rewritten file in through
+`config::atomic_write` (temp file, fsync, rename) instead of
+`std::fs::write`. The truncate-then-write let a concurrent
+reader see the log empty: the v0.1.148 GitHub CI gate failed
+`detailed_import_reports_and_logs_every_outcome` that way, a
+parallel test's import rewriting the shared recorder's file
+mid-read; the dialog's load had the same window. Test:
+`concurrent_reader_never_sees_a_truncated_file`.
+
 ## Runtime ffmpeg downloads pinned + verified (0.1.144)
 
 The runtime fallback downloads in `dependency.rs` no longer

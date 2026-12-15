@@ -300,15 +300,14 @@ pub fn append_entry(path: &Path, entry: &Entry) -> std::io::Result<()> {
     let mut entries = load_at(path, entry.ts);
     entries.push(entry.clone());
     let entries = prune(entries, entry.ts);
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
     let mut text = String::new();
     for e in &entries {
         text.push_str(&entry_to_line(e));
         text.push('\n');
     }
-    std::fs::write(path, text)
+    // Swap in a complete file: a plain truncate-then-write let a
+    // concurrent reader (the RSS Log dialog) see it empty.
+    crate::config::atomic_write(path, &text)
 }
 
 /// Clear the log file (missing file is fine).
@@ -487,6 +486,34 @@ mod tests {
         assert_eq!(loaded.len(), 2);
         assert_eq!(loaded[0].message, "first");
         assert_eq!(loaded[1].message, "second");
+        let _ = std::fs::remove_file(&path);
+    }
+
+    #[test]
+    fn concurrent_reader_never_sees_a_truncated_file() {
+        // CI flake (v0.1.148 gate): opml_parity read the log
+        // empty while a parallel test's record rewrote it.
+        let path = temp_path("atomic");
+        let now = now_secs();
+        append_entry(&path, &entry(now, "seed")).unwrap();
+        let done = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let reader = {
+            let (path, done) = (path.clone(), done.clone());
+            std::thread::spawn(move || {
+                let mut empties = 0;
+                while !done.load(std::sync::atomic::Ordering::Relaxed) {
+                    if std::fs::read_to_string(&path).is_ok_and(|t| t.is_empty()) {
+                        empties += 1;
+                    }
+                }
+                empties
+            })
+        };
+        for i in 0..200 {
+            append_entry(&path, &entry(now, &format!("m{i}"))).unwrap();
+        }
+        done.store(true, std::sync::atomic::Ordering::Relaxed);
+        assert_eq!(reader.join().unwrap(), 0, "reader saw an empty log");
         let _ = std::fs::remove_file(&path);
     }
 
