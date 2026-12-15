@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.148
+
+- MacRumors articles no longer end with "Related Roundups:", "Related Forum:" and "Tag:" lines, the "This article, … first appeared on MacRumors.com" line, or "Discuss this article in our forums". MacRumors adds these to every article in its RSS feed, and they showed whenever the reader displayed the feed's text, for example on long guides like "iOS 27.3 Features: Everything New in iOS 27.3". They are now removed for every account type, including local feeds, in both the plain reader and the Rich View. Articles already stored are cleaned when displayed, and the article text itself is untouched.
+
 ## 0.1.147
 
 - Skip Silence no longer announces itself. The player still detects silent spans and jumps over them exactly as before, and the status bar still shows the skip, but it no longer speaks "Skipped silence" every time it jumps — several times in a single episode, it talked over the audio it was cleaning up. SponsorBlock skips keep their spoken announcement, and there is no setting to change: silence skips are simply never spoken.
