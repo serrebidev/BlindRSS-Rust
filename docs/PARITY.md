@@ -9738,3 +9738,29 @@ and line breaks in flattened feed, stored and proxy text. The regression
 test keeps a separate note and genuine APK teardown prose. All four
 downloaded pages passed plain extraction, HTML-to-text with image
 descriptions enabled, and Rich View cleanup.
+
+## Collapse duplicate article titles — v0.1.150
+
+Python PR #159 (dhtstudios, approved by the owner 2026-12-17) added
+the opt-in `collapse_duplicate_titles` config key to the Python app:
+at display time, `_apply_duplicate_title_filter` collapses articles
+sharing a normalized title (casefolded, whitespace-collapsed) down to
+the newest copy, tie-broken by cache id, untitled articles never
+grouped, input order preserved, nothing deleted. The Rust port
+implements the same semantics natively. The pure collapse lives in
+core (`db::collapse_duplicate_titles` / `db::duplicate_title_key`,
+tests in `crates/core/tests/title_collapse_slice.rs` mirroring the
+Python test cases). The paged views carry the flag on `ArticleQuery`:
+with it on, `articles_view_page` loads the whole view in display
+order, collapses, then pages, and `articles_view_count` returns the
+collapsed count, so paging and the Load More placeholder stay
+consistent. The whole-load views (merged recommendations) apply the
+same function in `finish_refill`, between the read/media filters and
+the display sort, matching Python's composition order. Settings gains
+the checkbox on the General tab with Python's label text, saved under
+the same config key, and a change re-renders the article list
+immediately. Two deliberate differences: Rust lowercases instead of
+casefolding (they differ only for a handful of characters such as ß),
+and the winner's rank compares the ISO date string plus id, the same
+recency order the SQL view already encodes, rather than a float
+timestamp.

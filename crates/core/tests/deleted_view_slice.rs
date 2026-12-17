@@ -54,6 +54,7 @@ fn query() -> ArticleQuery {
         ascending: false,
         search_terms: Vec::new(),
         search_title_only: false,
+        collapse_duplicate_titles: false,
     }
 }
 

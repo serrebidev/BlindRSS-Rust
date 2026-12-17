@@ -4579,6 +4579,10 @@ msgstr ""
 msgid "Remember last selected feed/folder on startup"
 msgstr ""
 
+#: gui/dialogs.py:1750
+msgid "Show repeated article titles only once, keeping the newest copy (hides duplicates from republished stories and overlapping feeds)"
+msgstr ""
+
 #: gui/dialogs.py:1811
 msgid "Back up BlindRSS data automatically once a day (keeps the last 7)"
 msgstr ""

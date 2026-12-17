@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.150
+
+- New setting, off by default: "Show repeated article titles only once, keeping the newest copy" (Settings, General). When it is on, the article list collapses rows that share a title — republished stories, the same story carried by two subscriptions, one entry returned under several ids — down to a single row, the newest copy. Titles are compared ignoring case and extra whitespace, articles with no title are never collapsed, and nothing is deleted: the hidden copies are still in the database and come back when the setting is turned off. This is the Rust edition of the Python edition's collapse_duplicate_titles setting (Python PR #159).
+
 ## 0.1.149
 
 - The plain reader and Rich View now skip Android Authority’s repeated APK teardown notice, including the hidden “More Authority Insights” text. The article’s own discussion of APK teardowns stays intact.

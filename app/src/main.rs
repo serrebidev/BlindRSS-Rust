@@ -2418,6 +2418,11 @@ struct State {
     /// Article sort (config article_sort_by / article_sort_ascending).
     sort_by: String,
     sort_ascending: bool,
+    /// Collapse duplicate article titles (config
+    /// `collapse_duplicate_titles`, Python PR #159): display-time
+    /// only, applied by the view query and the whole-load
+    /// pipeline.
+    collapse_duplicate_titles: bool,
     /// Article-list paging (Audit 7 Finding A): total rows in
     /// the current view when the view pages, -1 when it does
     /// not. While `articles.len() < view_total` the list carries
@@ -3979,6 +3984,7 @@ fn view_query(state: &State) -> blindrss_core::db::ArticleQuery {
         ascending: state.sort_ascending,
         search_terms: state.search_terms.clone(),
         search_title_only: state.search_title_only,
+        collapse_duplicate_titles: state.collapse_duplicate_titles,
     }
 }
 
@@ -4777,6 +4783,9 @@ fn finish_refill(state: &mut State, list: &ListCtrl, mut loaded: Vec<Article>) {
         2 => loaded.retain(|a| a.media_url.as_deref().is_none_or(|m| m.is_empty())),
         _ => {}
     }
+    if state.collapse_duplicate_titles {
+        loaded = blindrss_core::db::collapse_duplicate_titles(loaded);
+    }
     sort_for_display(
         &mut loaded,
         &state.sort_by,
@@ -5405,6 +5414,7 @@ fn main() {
             media_filter: 0,
             sort_by: "date".to_string(),
             sort_ascending: false,
+            collapse_duplicate_titles: false,
             view_total: -1,
             search_terms: Vec::new(),
             search_title_only: false,
@@ -5493,6 +5503,7 @@ fn main() {
             st.remember_last_feed = cfg.get_bool("remember_last_feed", false);
             st.sort_by = cfg.get_str("article_sort_by", "date").to_string();
             st.sort_ascending = cfg.get_bool("article_sort_ascending", false);
+            st.collapse_duplicate_titles = cfg.get_bool("collapse_duplicate_titles", false);
             if st.remember_last_feed {
                 let last = cfg.get_str("last_selected_feed", "");
                 if !last.is_empty() {
@@ -9128,6 +9139,9 @@ fn main() {
             let prior_range_debug = blindrss_core::config::Config::load(&config_path())
                 .map(|c| c.get_bool("range_cache_debug", false))
                 .unwrap_or(false);
+            let prior_collapse = blindrss_core::config::Config::load(&config_path())
+                .map(|c| c.get_bool("collapse_duplicate_titles", false))
+                .unwrap_or(false);
             let intent = settings::show_settings(&frame_set, &config_path());
             apply_http_config();
             // Audit 8 G16: a global image-alt change
@@ -9163,6 +9177,17 @@ fn main() {
                 && let Ok(cfg_now) = blindrss_core::config::Config::load(&config_path())
             {
                 blindrss_core::rangecache::retune_from_config(&cfg_now);
+            }
+            // A collapse_duplicate_titles change re-renders the
+            // article list at once (Python applies it at display
+            // time, so no tree rebuild is needed).
+            let now_collapse = blindrss_core::config::Config::load(&config_path())
+                .map(|c| c.get_bool("collapse_duplicate_titles", false))
+                .unwrap_or(false);
+            if now_collapse != prior_collapse {
+                let mut st = state_set.borrow_mut();
+                st.collapse_duplicate_titles = now_collapse;
+                refill_articles(&mut st, &list_set);
             }
             let path = db_path();
             if state_set.borrow().store_path != path {
@@ -15818,6 +15843,7 @@ mod ui_parity_tests {
                 media_filter: 2,
                 sort_by: "name".to_string(),
                 sort_ascending: true,
+                collapse_duplicate_titles: false,
                 view_total: -1,
                 search_terms: vec!["rust".to_string()],
                 search_title_only: true,

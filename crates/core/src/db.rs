@@ -342,6 +342,11 @@ pub struct ArticleQuery {
     pub search_terms: Vec<String>,
     /// Config `search_mode` == title_only: match titles only.
     pub search_title_only: bool,
+    /// Config `collapse_duplicate_titles`: collapse rows that
+    /// share a normalized title down to the newest copy, at
+    /// display time (Python's `_apply_duplicate_title_filter`,
+    /// Python PR #159). Off = the plain SQL page/count.
+    pub collapse_duplicate_titles: bool,
 }
 
 /// Split a search box query into Python's term list
@@ -352,6 +357,74 @@ pub fn search_terms(query: &str) -> Vec<String> {
         .to_lowercase()
         .split_whitespace()
         .map(str::to_string)
+        .collect()
+}
+
+/// Normalized title used to group duplicate rows (Python's
+/// `_duplicate_title_key`): case and surrounding/repeated
+/// whitespace are normalized away, because feeds carrying the
+/// same story differ in both. A title with no usable text keys
+/// to "", and "" never groups — collapsing every untitled entry
+/// into one row would hide them all. (Python casefolds; Rust
+/// lowercases. The two differ only for a handful of characters
+/// such as ß, which Python folds to "ss".)
+pub fn duplicate_title_key(title: &str) -> String {
+    title
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+}
+
+/// Collapse articles sharing a title down to one row, newest
+/// kept (Python's `_apply_duplicate_title_filter`). Feeds
+/// republish, two subscriptions carry the same story, and some
+/// providers return one entry under several ids, so the same
+/// headline can fill consecutive rows. Each title group keeps
+/// exactly one row: the newest by date, tie-broken by id so the
+/// surviving row is the same on every rebuild. Keeping the
+/// newest rather than the first unread copy is deliberate: a
+/// group whose kept row changed as soon as the user read it
+/// would make the article pop back up later — the
+/// reappearing-article behavior Python issues #35 and #106
+/// fixed. Input order is preserved for the survivors, and
+/// nothing is deleted: this is a display-time filter only.
+pub fn collapse_duplicate_titles(articles: Vec<Article>) -> Vec<Article> {
+    if articles.len() <= 1 {
+        return articles;
+    }
+    let keys: Vec<String> = articles
+        .iter()
+        .map(|a| duplicate_title_key(&a.title))
+        .collect();
+    let mut winners: std::collections::HashMap<&str, usize> = std::collections::HashMap::new();
+    for (idx, article) in articles.iter().enumerate() {
+        let key = keys[idx].as_str();
+        if key.is_empty() {
+            continue;
+        }
+        let rank = (article.date.as_deref().unwrap_or(""), article.id.as_str());
+        let replace = match winners.get(key) {
+            None => true,
+            Some(&cur) => {
+                let cur_article = &articles[cur];
+                let cur_rank = (
+                    cur_article.date.as_deref().unwrap_or(""),
+                    cur_article.id.as_str(),
+                );
+                rank > cur_rank
+            }
+        };
+        if replace {
+            winners.insert(key, idx);
+        }
+    }
+    let keep: std::collections::HashSet<usize> = winners.values().copied().collect();
+    articles
+        .into_iter()
+        .enumerate()
+        .filter(|(idx, _)| keys[*idx].is_empty() || keep.contains(idx))
+        .map(|(_, a)| a)
         .collect()
 }
 
@@ -1088,6 +1161,25 @@ impl Db {
         limit: usize,
         offset: usize,
     ) -> rusqlite::Result<Vec<Article>> {
+        if !query.collapse_duplicate_titles {
+            return self.articles_view_page_inner(query, limit, offset);
+        }
+        // The collapse picks each title group's survivor over
+        // the WHOLE view — the newest copy may sit on a later
+        // page — so the view loads in display order, collapses,
+        // and only then pages (the order Python applies inside
+        // `_sort_articles_for_display`).
+        let all = self.articles_view_page_inner(query, i64::MAX as usize, 0)?;
+        let collapsed = collapse_duplicate_titles(all);
+        Ok(collapsed.into_iter().skip(offset).take(limit).collect())
+    }
+
+    fn articles_view_page_inner(
+        &self,
+        query: &ArticleQuery,
+        limit: usize,
+        offset: usize,
+    ) -> rusqlite::Result<Vec<Article>> {
         let (sql, values) = self.view_page_sql(query)?;
         let mut stmt = self.conn.prepare(&sql)?;
         let mut params: Vec<&dyn rusqlite::ToSql> = values.iter().map(|v| v as _).collect();
@@ -1151,6 +1243,12 @@ impl Db {
     /// `articles_view_page` (the app arms Python's "Load more
     /// items (Enter)" placeholder from it).
     pub fn articles_view_count(&self, query: &ArticleQuery) -> rusqlite::Result<i64> {
+        if query.collapse_duplicate_titles {
+            // The count is the collapsed row count, so it runs
+            // the same whole-view collapse as the page.
+            let all = self.articles_view_page_inner(query, i64::MAX as usize, 0)?;
+            return Ok(collapse_duplicate_titles(all).len() as i64);
+        }
         let (where_sql, values) = self.view_where(query)?;
         let from = if matches!(query.scope, ViewScope::Deleted) {
             "deleted_articles a LEFT JOIN feeds f ON f.id = a.feed_id"

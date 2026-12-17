@@ -820,6 +820,16 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
         "Expand categories by default",
         cfg.get_bool("category_tree_default_expanded", false),
     );
+    // Collapse same-titled articles to one row (Python PR #159).
+    // The label spells out which copy survives, because a hidden
+    // row is otherwise indistinguishable from a feed that never
+    // delivered the article.
+    let collapse_titles_cb = add_check(
+        &general.win,
+        &general.sizer,
+        "Show repeated article titles only once, keeping the newest copy (hides duplicates from republished stories and overlapping feeds)",
+        cfg.get_bool("collapse_duplicate_titles", false),
+    );
     // Article opening (Python issue #31): default browser or a
     // custom command template with %1 for the URL.
     let open_method_choice = add_choice(
@@ -2495,6 +2505,10 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
             cfg.set_path(
                 "category_tree_default_expanded",
                 serde_json::json!(expand_cb.is_checked()),
+            );
+            cfg.set_path(
+                "collapse_duplicate_titles",
+                serde_json::json!(collapse_titles_cb.is_checked()),
             );
             cfg.set_path(
                 "refresh_on_startup",
