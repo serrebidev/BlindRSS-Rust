@@ -9727,3 +9727,14 @@ live feed-body shape through the display strip, the postprocess and
 the Rich View feed render, plus a mid-body "Tag:" line that stays) and
 `macrumors_local_feed_body_trailer_is_stripped_for_display` (app, local
 and Miniflux feed ids).
+
+## Android Authority APK teardown note — v0.1.149
+
+All four reported pages (3747505, 3747466, 3747479 and 3747458)
+put the disclaimer in a note with hidden text and a Read more button.
+The shared HTML cleaner removes the note before extraction or Rich View
+rendering. The site-specific text cleaner also handles missing spaces
+and line breaks in flattened feed, stored and proxy text. The regression
+test keeps a separate note and genuine APK teardown prose. All four
+downloaded pages passed plain extraction, HTML-to-text with image
+descriptions enabled, and Rich View cleanup.

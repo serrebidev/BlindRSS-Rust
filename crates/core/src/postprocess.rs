@@ -98,13 +98,24 @@ pub(crate) fn is_android_authority_promo(text: &str) -> bool {
     )
 }
 
-pub(crate) fn strip_android_authority_promo_text<'a>(
+pub fn strip_android_authority_promo_text<'a>(
     text: &'a str,
     url: &str,
 ) -> std::borrow::Cow<'a, str> {
     if !host_matches(url, "androidauthority.com") {
         return text.into();
     }
+    // Flattened feed and proxy text can lose spaces around inline emphasis.
+    static TEARDOWN: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+        r"(?:APK teardown\s*This reporting is based on work-in-progress code\. These features may not ship\.\s*)?",
+        r"(?:You['’]re reading an\s*)?Android Authority\s*exclusive story you won['’]t find anywhere else\. An\s*",
+        r"APK teardown\s*helps predict features that may arrive on a service in the future based on work-in-progress code\. ",
+        r"However, it is possible that such predicted features may not make it to a public release\.\s*More Authority Insights",
+        r"(?:[ \t]*→)?(?:\s*Read more(?:[ \t]*→)?)?"
+    )).unwrap()
+    });
+    let text = TEARDOWN.replace_all(text, "");
     normalize_whitespace(
         &text
             .lines()

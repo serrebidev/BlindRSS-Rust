@@ -1201,6 +1201,9 @@ pub(crate) fn hosted_body_for_display(
         blindrss_core::postprocess::strip_windowslatest_footer_keep_layout(body_text)
     } else if article_url.contains("macrumors.com") {
         blindrss_core::postprocess::strip_macrumors_boilerplate(body_text)
+    } else if blindrss_core::postprocess::host_matches(article_url, "androidauthority.com") {
+        blindrss_core::postprocess::strip_android_authority_promo_text(body_text, article_url)
+            .into_owned()
     } else {
         body_text.to_string()
     }

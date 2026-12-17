@@ -240,6 +240,45 @@ fn android_authority_credits_and_google_promo_are_dropped() {
 }
 
 #[test]
+fn android_authority_teardown_note_stays_out_of_the_readers() {
+    let url = "https://www.androidauthority.com/android-advanced-protection-private-dns-3747479/";
+    let html = "<article><p>Before the note.</p><div role='note' data-container-type='content'>\
+        <div><p>APK teardown</p><p>This reporting is based on work-in-progress code. These features may not ship.</p>\
+        <div hidden=''><div>You&#x27;re reading an <em>Android Authority</em> exclusive story you won’t find anywhere else. An \
+        <strong>APK teardown</strong> helps predict features that may arrive on a service in the future based on work-in-progress code. \
+        However, it is possible that such predicted features may not make it to a public release. \
+        <a href='https://andauth.co/AuthorityInsights'>More Authority Insights</a></div></div>\
+        <button>Read more</button></div></div><div role='note'>After the note. An APK teardown found new settings.</div></article>";
+    let plain = "Before the note.\n\nAndroid Authorityexclusive story you won’t find anywhere else. An\n\
+        APK teardownhelps predict features that may arrive on a service in the future based on work-in-progress code. \
+        However, it is possible that such predicted features may not make it to a public release. More Authority Insights\n\n\
+        After the note. An APK teardown found new settings.";
+    for body in [
+        blindrss_core::extract::html_to_text_opts(html, true),
+        blindrss_core::article_html::clean_article_html(html, url, false),
+        blindrss_core::extract::apply_site_cleaners(plain, url),
+    ] {
+        assert!(body.contains("Before the note."), "{body}");
+        assert!(
+            body.contains("After the note. An APK teardown found new settings."),
+            "{body}"
+        );
+        for unwanted in [
+            "exclusive story",
+            "work-in-progress",
+            "Authority Insights",
+            "Read more",
+        ] {
+            assert!(!body.contains(unwanted), "{body}");
+        }
+    }
+    assert!(
+        blindrss_core::extract::apply_site_cleaners(plain, "https://example.org/")
+            .contains("exclusive story")
+    );
+}
+
+#[test]
 fn android_authority_preferred_source_promo_stays_out_of_the_readers() {
     let url = "https://www.androidauthority.com/oneplus-bootloader-unlocking-restriction-coloros-16-3587810/";
     let html = "<article><p>OnePlus is placing additional restrictions on bootloader unlocking. \

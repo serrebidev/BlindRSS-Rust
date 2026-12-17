@@ -1091,19 +1091,29 @@ pub(crate) fn leaf_text(fragment: &str) -> String {
 /// Android Authority embeds this promo as ordinary prose and a list, with
 /// generated classes and a link split across several inline elements.
 pub(crate) fn strip_android_authority_promo(html: &str) -> std::borrow::Cow<'_, str> {
-    if !html.contains("want to miss the best from") || !html.contains("Set us as a") {
+    let preferred = html.contains("want to miss the best from") && html.contains("Set us as a");
+    let teardown = html.contains("More Authority Insights") && html.contains("APK teardown");
+    if !preferred && !teardown {
         return html.into();
     }
     let removals: Vec<_> = element_spans(html)
         .into_iter()
         .filter(|span| {
-            matches!(
-                span.name.as_str(),
-                "p" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
-            ) && span.end - span.start <= 1600
+            (teardown
+                && span.name == "div"
+                && attr_value(span.open(html), "role").as_deref() == Some("note"))
+                || (preferred
+                    && matches!(
+                        span.name.as_str(),
+                        "p" | "li" | "h1" | "h2" | "h3" | "h4" | "h5" | "h6"
+                    )
+                    && span.end - span.start <= 1600)
         })
         .filter(|span| {
             let inner = span.inner(html);
+            if span.name == "div" {
+                return inner.contains("APK teardown") && inner.contains("More Authority Insights");
+            }
             (inner.contains("want to miss the best from") || inner.contains("Set us as a"))
                 && crate::postprocess::is_android_authority_promo(&html_to_text_raw(inner, false))
                 && !tag_tokens(inner).iter().any(|tag| {
