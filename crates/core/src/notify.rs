@@ -193,6 +193,90 @@ pub struct NotifyPlan {
     pub notifications: Vec<PlannedNotification>,
     pub suppressed: usize,
     pub summary: Option<PlannedNotification>,
+    /// The updated `notified_article_fingerprints` history to
+    /// persist, when the opt-in `notify_new_articles_once`
+    /// setting is on and this refresh notified about at least
+    /// one title/id not already in the history (Python PR
+    /// #160). `None` when the setting is off (nothing is ever
+    /// recorded) or when nothing new was notified, so the app
+    /// only rewrites the config when the history changed.
+    pub notified_fingerprints: Option<Vec<String>>,
+}
+
+/// How many notified fingerprints the persisted history keeps
+/// (Python PR #160): newest last, pruned oldest-first, so a
+/// title notified about long ago can notify again once it
+/// falls out of the window instead of being silenced forever.
+pub const MAX_NOTIFIED_FINGERPRINTS: usize = 2000;
+
+/// The dedupe fingerprint for one article under
+/// `notify_new_articles_once` (Python PR #160): the first 16
+/// hex chars of sha256 over `"title:"` plus the normalized
+/// title (whitespace collapsed to single spaces, casefolded),
+/// so the same story carried by several feeds, or reported as
+/// new again by one feed, notifies once. An untitled article
+/// falls back to sha256 over `"id:"` plus its trimmed id. An
+/// article with neither title nor id fingerprints to `""`,
+/// which is never silenced and never recorded: there is
+/// nothing stable to remember it by.
+pub fn notified_fingerprint(title: &str, id: &str) -> String {
+    use sha2::Digest;
+    let normalized = casefold(&title.split_whitespace().collect::<Vec<_>>().join(" "));
+    let seed = if !normalized.is_empty() {
+        format!("title:{normalized}")
+    } else if !id.trim().is_empty() {
+        format!("id:{}", id.trim())
+    } else {
+        return String::new();
+    };
+    sha2::Sha256::digest(seed.as_bytes())
+        .iter()
+        .take(8)
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+/// Python `str.casefold` for title normalization: Rust's
+/// lowercase plus the foldings where the two differ (sharp s,
+/// final sigma, the Latin ligatures), so a fingerprint
+/// computed here matches the Python edition's for the same
+/// title and the shared config history means the same thing
+/// in both.
+fn casefold(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for ch in text.chars() {
+        match ch {
+            '\u{df}' | '\u{1e9e}' => out.push_str("ss"),
+            '\u{3c2}' => out.push('\u{3c3}'),
+            '\u{fb00}' => out.push_str("ff"),
+            '\u{fb01}' => out.push_str("fi"),
+            '\u{fb02}' => out.push_str("fl"),
+            '\u{fb03}' => out.push_str("ffi"),
+            '\u{fb04}' => out.push_str("ffl"),
+            '\u{fb05}' | '\u{fb06}' => out.push_str("st"),
+            _ => out.extend(ch.to_lowercase()),
+        }
+    }
+    out
+}
+
+/// The persisted notified-fingerprint history, oldest first
+/// (Python PR #160). A corrupt value (not a list, or holding
+/// non-strings) is tolerated: non-list reads as empty and
+/// non-string or empty entries are dropped, never an error.
+fn notified_history(cfg: &Config) -> Vec<String> {
+    cfg.raw()
+        .get("notified_article_fingerprints")
+        .and_then(|v| v.as_array())
+        .map(|items| {
+            items
+                .iter()
+                .filter_map(|v| v.as_str())
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 /// Python `_notification_preview_text` /
@@ -435,6 +519,19 @@ pub fn plan_notifications(cfg: &Config, batches: &[FeedBatch]) -> NotifyPlan {
     // Python: remaining None means unlimited (cap <= 0).
     let mut remaining: Option<usize> = if max <= 0 { None } else { Some(max as usize) };
     let mut notified: std::collections::HashSet<String> = std::collections::HashSet::new();
+    // Opt-in notify-once (Python PR #160): dedupe by title
+    // fingerprint against the persisted history instead of by
+    // id within this refresh. Off, `history` stays empty and
+    // every branch below is the pre-feature behaviour exactly.
+    let once = cfg.get_bool("notify_new_articles_once", false);
+    let mut history: Vec<String> = if once {
+        notified_history(cfg)
+    } else {
+        Vec::new()
+    };
+    let mut seen_fingerprints: std::collections::HashSet<String> =
+        history.iter().cloned().collect();
+    let mut history_changed = false;
 
     for batch in batches {
         let feed_id = batch.feed_id.trim();
@@ -448,6 +545,11 @@ pub fn plan_notifications(cfg: &Config, batches: &[FeedBatch]) -> NotifyPlan {
         if remaining == Some(0) {
             continue;
         }
+        // Fingerprints first notified about in this batch,
+        // appended to the history sorted once the batch is
+        // planned (Python PR #160), while `seen_fingerprints`
+        // already silences repeats inside the batch.
+        let mut batch_new: Vec<String> = Vec::new();
         if batch.articles.is_empty() {
             plan_generic(
                 batch,
@@ -456,20 +558,45 @@ pub fn plan_notifications(cfg: &Config, batches: &[FeedBatch]) -> NotifyPlan {
                 include_feed,
                 &mut remaining,
                 &mut notified,
+                once,
+                &mut seen_fingerprints,
+                &mut batch_new,
                 &mut plan,
             );
         } else {
             for item in &batch.articles {
-                if remaining == Some(0) {
-                    plan.suppressed += 1;
-                    continue;
-                }
-                let id = item.id.trim();
-                if !id.is_empty() {
-                    if notified.contains(id) {
+                if once {
+                    // A title already notified about is silenced
+                    // outright: it is not shown, and it does not
+                    // count against the cap or the suppressed
+                    // summary. The fingerprint is recorded only
+                    // once the notification is actually planned,
+                    // so a cap-suppressed article is not silenced
+                    // for a notification nobody saw.
+                    let fingerprint = notified_fingerprint(&item.title, &item.id);
+                    if !fingerprint.is_empty() && seen_fingerprints.contains(&fingerprint) {
                         continue;
                     }
-                    notified.insert(id.to_string());
+                    if remaining == Some(0) {
+                        plan.suppressed += 1;
+                        continue;
+                    }
+                    if !fingerprint.is_empty() {
+                        seen_fingerprints.insert(fingerprint.clone());
+                        batch_new.push(fingerprint);
+                    }
+                } else {
+                    if remaining == Some(0) {
+                        plan.suppressed += 1;
+                        continue;
+                    }
+                    let id = item.id.trim();
+                    if !id.is_empty() {
+                        if notified.contains(id) {
+                            continue;
+                        }
+                        notified.insert(id.to_string());
+                    }
                 }
                 let body = notification_body(
                     &preview_text(&item.preview_source),
@@ -486,6 +613,18 @@ pub fn plan_notifications(cfg: &Config, batches: &[FeedBatch]) -> NotifyPlan {
                 }
             }
         }
+        if !batch_new.is_empty() {
+            batch_new.sort();
+            history.extend(batch_new);
+            if history.len() > MAX_NOTIFIED_FINGERPRINTS {
+                let excess = history.len() - MAX_NOTIFIED_FINGERPRINTS;
+                history.drain(..excess);
+            }
+            history_changed = true;
+        }
+    }
+    if history_changed {
+        plan.notified_fingerprints = Some(history);
     }
 
     if plan.suppressed > 0 && cfg.get_bool("windows_notifications_show_summary_when_capped", true) {
@@ -515,6 +654,9 @@ fn plan_generic(
     include_feed: bool,
     remaining: &mut Option<usize>,
     notified: &mut std::collections::HashSet<String>,
+    once: bool,
+    seen_fingerprints: &mut std::collections::HashSet<String>,
+    batch_new: &mut Vec<String>,
     plan: &mut NotifyPlan,
 ) {
     let mut generic = batch.generic_count;
@@ -528,14 +670,30 @@ fn plan_generic(
         generic = rem;
     }
     let mut sent = 0usize;
+    // Resolved items silenced by notify-once: they account for
+    // part of the generic count, so no generic fallback body
+    // replaces a notification the setting deliberately hid.
+    let mut silenced = 0usize;
     // Python's loader returns at most `generic` items.
     for item in batch.resolved.iter().take(generic) {
-        let id = item.id.trim();
-        if !id.is_empty() {
-            if notified.contains(id) {
+        if once {
+            let fingerprint = notified_fingerprint(&item.title, &item.id);
+            if !fingerprint.is_empty() && seen_fingerprints.contains(&fingerprint) {
+                silenced += 1;
                 continue;
             }
-            notified.insert(id.to_string());
+            if !fingerprint.is_empty() {
+                seen_fingerprints.insert(fingerprint.clone());
+                batch_new.push(fingerprint);
+            }
+        } else {
+            let id = item.id.trim();
+            if !id.is_empty() {
+                if notified.contains(id) {
+                    continue;
+                }
+                notified.insert(id.to_string());
+            }
         }
         let body = notification_body(
             &preview_text(&item.preview_source),
@@ -552,7 +710,7 @@ fn plan_generic(
             *remaining = Some(rem - 1);
         }
     }
-    for _ in 0..generic.saturating_sub(sent) {
+    for _ in 0..generic.saturating_sub(sent + silenced) {
         let body = if include_feed && !feed_title.is_empty() {
             feed_title.to_string()
         } else {

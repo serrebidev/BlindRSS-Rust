@@ -4695,6 +4695,10 @@ msgstr ""
 msgid "Show a summary notification when notification cap is reached"
 msgstr ""
 
+#: app/src/settings.rs (Python PR #160 parity)
+msgid "Notify about an article title only once, even when several feeds carry the same story or a feed reports it as new again"
+msgstr ""
+
 #: gui/dialogs.py:3593
 msgid "Enable automatic translation for article content"
 msgstr ""

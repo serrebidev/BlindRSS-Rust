@@ -9764,3 +9764,33 @@ casefolding (they differ only for a handful of characters such as ß),
 and the winner's rank compares the ISO date string plus id, the same
 recency order the SQL view already encodes, rather than a float
 timestamp.
+
+## Notify about an article title only once — v0.1.151
+
+Python PR #160 added the opt-in `notify_new_articles_once` config key
+to the Python app (v2.11.0): with it on, new-article notifications
+dedupe by normalized title (whitespace-collapsed, casefolded) against
+a persisted `notified_article_fingerprints` history (sha256
+`"title:"` + normalized title, first 16 hex chars; untitled articles
+fall back to `"id:"` + trimmed id; neither title nor id is never
+silenced), capped at 2000 entries pruned oldest-first, corrupt
+history tolerated. Off, notifications are id-keyed within the
+refresh exactly as before and nothing is recorded. The Rust port
+implements the same semantics natively in core
+(`notify::notified_fingerprint`, `notify::plan_notifications`, tests
+in `crates/core/tests/notify_slice.rs` mirroring the Python cases,
+including Python-computed fingerprint vectors, so the shared config
+history means the same thing in both editions; the casefold covers
+the foldings where Rust lowercase differs, such as ß to ss). The
+planner stays pure: it returns the updated history on
+`NotifyPlan::notified_fingerprints` only when the setting is on and
+something new was notified, and the app persists it to the config
+before showing the notifications. New fingerprints append per feed
+batch, sorted, as in Python. Two composition choices where the
+planner meets the per-refresh cap: a silenced duplicate neither
+consumes cap nor counts as suppressed, and a cap-suppressed article
+is not recorded, so it is not silenced for a notification nobody
+saw; in the generic count branch a silenced resolved item accounts
+for part of the count, so no generic fallback body replaces it.
+Settings gains the checkbox on the Notifications page with Python's
+label text, saved under the same config key.

@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.151
+
+- New setting, off by default: "Notify about an article title only once, even when several feeds carry the same story or a feed reports it as new again" (Settings, Notifications). When it is on, a new-article notification is shown only the first time its title is seen: the same story carried by several subscriptions, or reported as new again by one feed, notifies once instead of once per copy. Titles are compared ignoring case and extra whitespace, untitled articles are remembered by their id, and the remembered titles are kept in your settings (the most recent 2000), shared with the Python edition. With the setting off, notifications behave exactly as before. This is the Rust edition of the Python edition's notify_new_articles_once setting (Python PR #160).
+
 ## 0.1.150
 
 - New setting, off by default: "Show repeated article titles only once, keeping the newest copy" (Settings, General). When it is on, the article list collapses rows that share a title — republished stories, the same story carried by two subscriptions, one entry returned under several ids — down to a single row, the newest copy. Titles are compared ignoring case and extra whitespace, articles with no title are never collapsed, and nothing is deleted: the hidden copies are still in the database and come back when the setting is turned off. This is the Rust edition of the Python edition's collapse_duplicate_titles setting (Python PR #159).

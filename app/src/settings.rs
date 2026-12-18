@@ -1862,6 +1862,15 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
         "Show a summary notification when notification cap is reached",
         cfg.get_bool("windows_notifications_show_summary_when_capped", true),
     );
+    // Notify about a title only once (Python PR #160): the
+    // label spells out both cases it covers, several feeds
+    // carrying one story and a feed reporting it as new again.
+    let notif_once_cb = add_check(
+        &notifications.win,
+        &notifications.sizer,
+        "Notify about an article title only once, even when several feeds carry the same story or a feed reports it as new again",
+        cfg.get_bool("notify_new_articles_once", false),
+    );
     let notif_row = BoxSizer::builder(Orientation::Horizontal).build();
     let test_notif_btn = Button::builder(&notifications.win)
         .with_label(&t("Test Notification"))
@@ -2660,6 +2669,10 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
             cfg.set_path(
                 "windows_notifications_show_summary_when_capped",
                 serde_json::json!(notif_summary_cb.is_checked()),
+            );
+            cfg.set_path(
+                "notify_new_articles_once",
+                serde_json::json!(notif_once_cb.is_checked()),
             );
             cfg.set_path("sounds_enabled", serde_json::json!(sounds_cb.is_checked()));
             // Custom refresh sounds (Audit 8 S13): stored as

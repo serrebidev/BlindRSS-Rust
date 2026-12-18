@@ -1583,7 +1583,7 @@ fn refresh_side_effects(
     failed: bool,
     center: &Rc<RefCell<NotificationCenter>>,
 ) {
-    let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
+    let mut cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
     if cfg.get_bool("sounds_enabled", true) {
         let (key, default) = if failed {
             ("sound_refresh_error", "sounds/refresh_error.wav")
@@ -1593,6 +1593,15 @@ fn refresh_side_effects(
         play_sound_file(&resolve_sound(&cfg, key, default));
     }
     let plan = blindrss_core::notify::plan_notifications(&cfg, batches);
+    // Notify-once history (Python PR #160): persist before
+    // showing, so a crash mid-refresh cannot re-notify the
+    // same titles next time. The config was loaded fresh
+    // above, so this writes back current settings plus the
+    // history and nothing stale.
+    if let Some(history) = &plan.notified_fingerprints {
+        cfg.set_path("notified_article_fingerprints", serde_json::json!(history));
+        let _ = cfg.save(&config_path());
+    }
     for note in &plan.notifications {
         show_planned_notification(tray, frame, center, note);
     }
