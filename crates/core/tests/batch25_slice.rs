@@ -841,6 +841,143 @@ fn macrumors_google_search_callout_is_cut() {
 }
 
 #[test]
+fn macrumors_favorites_newsletter_callout_is_cut() {
+    // Owner's report (2026-12-17, iPhone 18e article): the
+    // storyCallout pair's wording changed — extraction now
+    // trails the body with the four fragments glued into one
+    // run: "Google favoritesSee more MacRumors in
+    // SearchWeekly newsletterTop stories in your inbox".
+    let body = "The new display looks as good as you would expect from a laptop at this price, with true blacks and no bloom around bright highlights on dark scenes. ".repeat(3);
+    let url = "https://www.macrumors.com/2026/12/17/iphone-18e-larger-display-dynamic-island/";
+    // The exact glued tail from the live page.
+    let glued = format!(
+        "{body}\n\nGoogle favoritesSee more MacRumors in SearchWeekly newsletterTop stories in your inbox"
+    );
+    let out = pp(&glued, url);
+    assert!(out.contains("true blacks and no bloom"), "body lost: {out}");
+    for junk in [
+        "Google favorites",
+        "See more MacRumors",
+        "Weekly newsletter",
+        "Top stories in your inbox",
+    ] {
+        assert!(!out.contains(junk), "{junk:?} survived: {out}");
+    }
+    // Split across lines, as extraction may emit the fragments.
+    let split = format!(
+        "{body}\nGoogle favorites\nSee more MacRumors in Search\nWeekly newsletter\nTop stories in your inbox"
+    );
+    let out2 = pp(&split, url);
+    assert!(
+        out2.contains("true blacks and no bloom"),
+        "body lost: {out2}"
+    );
+    assert!(
+        !out2.contains("Google favorites"),
+        "split callout survived: {out2}"
+    );
+    // The newsletter sub alone also cuts.
+    let inbox = format!("{body}\n\nTop stories in your inbox");
+    let out3 = pp(&inbox, url);
+    assert!(
+        out3.contains("true blacks and no bloom"),
+        "body lost: {out3}"
+    );
+    assert!(
+        !out3.contains("in your inbox"),
+        "inbox sub survived: {out3}"
+    );
+    // Whole-page extraction on the live page shape: the
+    // callout pair sits after </article> with the new wording.
+    let page = format!(
+        "<html><body><main><article><div class=\"js-content\"><p>{body}</p><p>{body}</p></div></article><div class=\"storyCallout--2ePp9-Ko\"><a href=\"https://www.google.com/preferences/favorites?q=macrumors.com\"><span><span>Google favorites</span><span>See more MacRumors in Search</span></span></a><a href=\"https://macrumors.us5.list-manage.com/subscribe\"><span><span>Weekly newsletter</span><span>Top stories in your inbox</span></span></a></div></main></body></html>"
+    );
+    let text = article_text(&page, url);
+    assert!(
+        text.contains("true blacks and no bloom"),
+        "body lost: {text}"
+    );
+    for junk in [
+        "Google favorites",
+        "See more MacRumors",
+        "Weekly newsletter",
+    ] {
+        assert!(!text.contains(junk), "extracted {junk:?} survived: {text}");
+    }
+    // A body sentence that only mentions Google's favorites
+    // feature mid-sentence is not the callout and stays.
+    let mention = format!("{body}\n\nHe explained how Google favorites work in Search settings.");
+    let out4 = pp(&mention, url);
+    assert!(
+        out4.contains("how Google favorites work"),
+        "mention lost: {out4}"
+    );
+}
+
+#[test]
+fn macrumors_embedded_x_post_is_labelled_as_quote() {
+    // Owner's report (2026-12-17, iPhone 18e article): the
+    // article embeds two X posts mid-text; they read as the
+    // article's own prose. The post stays, opened by a
+    // "Quoted post on X by ..." label, in the feed body and
+    // in extracted full text alike.
+    let body = "The new display looks as good as you would expect from a laptop at this price, with true blacks and no bloom around bright highlights on dark scenes. ".repeat(3);
+    let tweet = r#"<div class="center-wrap"><blockquote class="twitter-tweet"><p lang="en" dir="ltr">BREAKING: the two phones are literally the same phone, with only two changes: 1 - second camera, 2 - relocated microphone.</p>&mdash; Vadim Yuryev (@VadimYuryev) <a href="https://x.com/VadimYuryev/status/2133711868602761426?ref_src=twsrc%5Etfw">December 17, 2026</a></blockquote><script async src="https://platform.x.com/widgets.js" charset="utf-8"></script></div>"#;
+    let url = "https://www.macrumors.com/2026/12/17/iphone-18e-larger-display-dynamic-island/";
+    // Feed body conversion (what the plain reader shows).
+    let feed_html = format!("<p>{body}</p>{tweet}<p>{body}</p>");
+    let text = blindrss_core::extract::html_to_text(&feed_html);
+    assert!(
+        text.contains("Quoted post on X by Vadim Yuryev (@VadimYuryev):"),
+        "feed label missing: {text}"
+    );
+    assert!(
+        text.contains("BREAKING: the two phones"),
+        "post text lost: {text}"
+    );
+    assert_eq!(
+        text.matches("Quoted post on X").count(),
+        1,
+        "label duplicated: {text}"
+    );
+    // Extracted full text from the page shape.
+    let page = format!(
+        "<html><body><main><article><div class=\"js-content\"><p>{body}</p>{tweet}<p>{body}</p></div></article></main></body></html>"
+    );
+    let full = article_text(&page, url);
+    assert!(
+        full.contains("Quoted post on X by Vadim Yuryev (@VadimYuryev):"),
+        "full-text label missing: {full}"
+    );
+    assert!(
+        full.contains("BREAKING: the two phones"),
+        "post text lost: {full}"
+    );
+    assert_eq!(
+        full.matches("Quoted post on X").count(),
+        1,
+        "full-text label duplicated: {full}"
+    );
+    // An embed with no parseable author still gets the label.
+    let anon = blindrss_core::extract::html_to_text(
+        r#"<blockquote class="twitter-tweet"><p>Some unattributed post text here.</p></blockquote>"#,
+    );
+    assert!(
+        anon.contains("Quoted post on X:"),
+        "generic label missing: {anon}"
+    );
+    // A plain blockquote is not an X embed and stays unlabelled.
+    let plain = blindrss_core::extract::html_to_text(
+        "<blockquote><p>An ordinary quoted paragraph.</p></blockquote>",
+    );
+    assert!(
+        !plain.contains("Quoted post on X"),
+        "plain quote mislabelled: {plain}"
+    );
+    assert!(plain.contains("An ordinary quoted paragraph."));
+}
+
+#[test]
 fn macrumors_feed_body_trailer_and_linkbacks_are_cut() {
     // Owner's report (2026-12-14): MacRumors articles end with
     // "Related Roundups: iOS 27, iPadOS 27", "Related Forum: iOS

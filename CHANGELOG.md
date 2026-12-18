@@ -6,6 +6,11 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.152
+
+- MacRumors articles no longer end with "Google favorites / See more MacRumors in Search / Weekly newsletter / Top stories in your inbox". MacRumors changed the wording of the promo block it puts after each article, and the new wording was trailing the article text in the plain reader. It is now cut in all its forms, glued into one run or split across lines, and already-stored articles are cleaned when displayed.
+- Embedded posts from X inside an article are now clearly labelled as quotes in the plain reader. The post itself is kept, since it is usually the rumour the article is reporting, but it now opens with a line such as "Quoted post on X by Vadim Yuryev (@VadimYuryev):" instead of reading as the article's own prose. This applies to the feed text and to extracted full text on any site that embeds posts this way; Rich View still shows the real embedded post.
+
 ## 0.1.151
 
 - New setting, off by default: "Notify about an article title only once, even when several feeds carry the same story or a feed reports it as new again" (Settings, Notifications). When it is on, a new-article notification is shown only the first time its title is seen: the same story carried by several subscriptions, or reported as new again by one feed, notifies once instead of once per copy. Titles are compared ignoring case and extra whitespace, untitled articles are remembered by their id, and the remembered titles are kept in your settings (the most recent 2000), shared with the Python edition. With the setting off, notifications behave exactly as before. This is the Rust edition of the Python edition's notify_new_articles_once setting (Python PR #160).

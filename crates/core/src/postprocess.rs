@@ -712,6 +712,23 @@ static MACRUMORS_GOOGLE_RE: LazyLock<Regex> =
 static MACRUMORS_WEEKLY_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"Get\s+weekly\s+top\s+MacRumors\s+stories\s+in\s+your\s+inbox\.?").unwrap()
 });
+/// The storyCallout pair's current wording (owner's report,
+/// 2026-12-17): the titles and subs changed to "Google
+/// favorites" / "See more MacRumors in Search" and "Weekly
+/// newsletter" / "Top stories in your inbox", and extraction
+/// glues the four fragments into one run with no whitespace
+/// between them. The title+sub pairs are unambiguous; either
+/// sub alone also cuts, in case a fragment is dropped.
+static MACRUMORS_FAVORITES_PAIR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"Google\s+favorites\s*See\s+more\s+MacRumors\s+in\s+Search").unwrap()
+});
+static MACRUMORS_FAVORITES_SUB_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"See\s+more\s+MacRumors\s+in\s+Search").unwrap());
+static MACRUMORS_NEWSLETTER_PAIR_RE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"Weekly\s+newsletter\s*Top\s+stories\s+in\s+your\s+inbox").unwrap()
+});
+static MACRUMORS_INBOX_SUB_RE: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"Top\s+stories\s+in\s+your\s+inbox").unwrap());
 /// The RSS feed body's own trailer (owner's report,
 /// 2026-12-14): every MacRumors feed item ends with
 /// `This article, "<title>" first appeared on MacRumors.com`
@@ -817,6 +834,18 @@ pub fn strip_macrumors_boilerplate(text: &str) -> String {
         note(hit.start());
     }
     if let Some(hit) = MACRUMORS_WEEKLY_RE.find(&kept) {
+        note(hit.start());
+    }
+    if let Some(hit) = MACRUMORS_FAVORITES_PAIR_RE.find(&kept) {
+        note(hit.start());
+    }
+    if let Some(hit) = MACRUMORS_FAVORITES_SUB_RE.find(&kept) {
+        note(hit.start());
+    }
+    if let Some(hit) = MACRUMORS_NEWSLETTER_PAIR_RE.find(&kept) {
+        note(hit.start());
+    }
+    if let Some(hit) = MACRUMORS_INBOX_SUB_RE.find(&kept) {
         note(hit.start());
     }
     if let Some(hit) = MACRUMORS_FEED_TRAILER_RE.find(&kept) {

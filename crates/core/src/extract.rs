@@ -1251,6 +1251,56 @@ pub fn drop_image_credits(html: &str) -> String {
     remove_spans(html, removals)
 }
 
+/// Label embedded X (Twitter) posts as quotes (owner's
+/// report, 2026-12-17, MacRumors): publishers embed a post as
+/// a `twitter-tweet` blockquote, and every text engine flattens
+/// it into the article body with nothing to say it is a quoted
+/// post — it reads as the article's own prose, t.co links and
+/// all. Keep the post text (it is usually the rumour the
+/// article reports), but open it with a "Quoted post on X"
+/// line carrying the author when the embed names one; the
+/// embed's own attribution line still closes it. Runs at the
+/// top of every HTML-to-text conversion and in the extraction
+/// preprocessing, so feed bodies and full text agree. Rich
+/// View keeps its real embed iframe instead. Idempotent: an
+/// already-labelled embed is left alone.
+pub fn label_x_embeds(html: &str) -> String {
+    if !html.contains("twitter-tweet") && !html.contains("twitter-video") {
+        return html.to_string();
+    }
+    static AUTHOR_RE: OnceLock<Regex> = OnceLock::new();
+    let author_re = AUTHOR_RE.get_or_init(|| {
+        // Attribution dash only: a plain hyphen is post text
+        // ("1 - 2nd camera") and would swallow the post into
+        // the author name.
+        Regex::new(r"(?:—|–)\s*([^()]{1,80}?)\s*\(@([A-Za-z0-9_]{1,30})\)").unwrap()
+    });
+    let spans = find_elements(html, Some("blockquote"), &|open| {
+        has_class(open, "twitter-tweet") || has_class(open, "twitter-video")
+    });
+    if spans.is_empty() {
+        return html.to_string();
+    }
+    let mut out = String::with_capacity(html.len() + spans.len() * 48);
+    let mut pos = 0usize;
+    for span in &spans {
+        let inner = &html[span.inner_start..span.inner_end];
+        out.push_str(&html[pos..span.inner_start]);
+        let text = leaf_text(inner);
+        if !text.starts_with("Quoted post on X") {
+            let label = match author_re.captures(&text) {
+                Some(cap) => format!("Quoted post on X by {} (@{}):", cap[1].trim(), &cap[2]),
+                None => "Quoted post on X:".to_string(),
+            };
+            out.push_str(&format!("<p>{}</p>", escape_structure_text(&label)));
+        }
+        out.push_str(inner);
+        pos = span.inner_end;
+    }
+    out.push_str(&html[pos..]);
+    out
+}
+
 /// Drop footnote back-links: an in-page anchor whose whole text
 /// is a return arrow (netmeister.org's `&larrhk;`, the "↩" at each
 /// footnote's end, v0.1.112 report). In plain text it is a stray
@@ -1951,6 +2001,7 @@ pub fn html_to_text_with_structure(
     options: StructureOptions,
 ) -> String {
     let html = strip_slider_chrome(&strip_android_authority_promo(html));
+    let html = label_x_embeds(&html);
     html_to_text_raw(
         &linearize_structure_html(&html, options, Some(TABLE_MAX_ROWS)),
         keep_alt,
@@ -2777,6 +2828,11 @@ pub fn extract_article_opts(
         &drop_figcaptions(html_in),
     )));
     let html_in = &figcaption_stripped;
+    // Embedded X posts are labelled as quotes before any
+    // engine reads the page, so the flattening engines keep
+    // the label with the post.
+    let x_labeled = label_x_embeds(html_in);
+    let html_in = &x_labeled;
     // NPR's complete body may be only a summary; generic engines reject it
     // as navigation and then pick player chrome from the main-site fallback.
     if crate::sources::npr_story_id(url).is_some() {
