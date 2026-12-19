@@ -79,12 +79,107 @@ fn npr_body_rule_is_host_scoped() {
     ));
 }
 
+const SHORT_WAVE: &str = "https://www.npr.org/2026/12/18/nx-s1-6080216/dune-three-planet-aliens";
 const ONE_A: &str =
     "https://www.npr.org/2026/12/17/nx-s1-6083898/remembering-those-we-lost-in-2026";
 const HERE_NOW: &str = "https://www.npr.org/2026/12/18/nx-s1-6084120/why-utilities-want-to-put-a-battery-in-your-backyard";
 const PLANET_MONEY: &str =
     "https://www.npr.org/2026/12/18/nx-s1-6084341/voupre-skincare-predatory-salespeople-warning";
 const ADSWIZZ: &str = r#"See <a href="https://pcm.adswizz.com">pcm.adswizz.com</a> for information about our collection and use of personal data for sponsorship and to manage your podcast sponsorship preferences.<br/><br/><a href="/about-npr/179878450/privacy-policy">NPR Privacy Policy</a>"#;
+
+#[test]
+fn short_wave_drops_mid_article_promos_and_keeps_credits() {
+    // Live shape (nx-s1-6080216): intro, three promo paragraphs, then credits.
+    // The NPR+ variant here omits "bonus episodes and".
+    let html = r#"<div class="paragraphs-container"><p>Two scientists take us through the many ways science fiction mirrors reality. This episode was an encore from March 2024.</p><p><em>Interested in more science in pop culture? Email us your question at </em><a href="mailto:shortwave@npr.org"><em>shortwave@npr.org</em></a><em>.</em></p><p><em>Support public media with NPR+ and enjoy perks for over 25 podcasts like this one. This show's perks include sponsor-free listening. Learn more at </em><a href="http://plus.npr.org"><em>plus.npr.org</em></a><em>.</em></p><p><em>Listen to Short Wave on </em><a href="https://n.pr/3HOQKeK"><em>Spotify</em></a><em> and </em><a href="https://n.pr/3WA9vqh"><em>Apple Podcasts</em></a><em>.</em></p><p><em>This episode was produced by Rachel Carlson and Luis Gallo. It was edited by Rachel Carlson.</em></p></div>"#;
+    let ExtractOutcome::Article { text, .. } = extract_article(html, SHORT_WAVE, None) else {
+        panic!("Short Wave story body must survive");
+    };
+    assert!(text.contains("Two scientists take us through"));
+    assert!(text.contains("This episode was produced by Rachel Carlson"));
+    for junk in [
+        "Interested in more",
+        "shortwave@npr.org",
+        "Support public media",
+        "sponsor-free",
+        "Listen to Short Wave",
+        "Spotify",
+        "Apple Podcasts",
+    ] {
+        assert!(!text.contains(junk), "{junk} leaked into the plain reader");
+    }
+    let rich = blindrss_core::article_html::clean_article_html(html, SHORT_WAVE, false);
+    assert!(rich.contains("This episode was produced by Rachel Carlson"));
+    for junk in [
+        "shortwave@npr.org",
+        "Support public media",
+        "Listen to Short Wave",
+    ] {
+        assert!(!rich.contains(junk), "{junk} leaked into Rich View");
+    }
+    // Feed/JSON-LD shape: the same lines separated by <br> in one block.
+    let feed = r#"Dune reporting starts here.<br><br><em>Interested in more science in pop culture? Email us your question at </em><a href="mailto:shortwave@npr.org"><em>shortwave@npr.org</em></a><em>.</em><br><br><em>Support public media with NPR+ and enjoy perks for over 25 podcasts like this one. This show's perks include sponsor-free listening. Learn more at </em><a href="http://plus.npr.org"><em>plus.npr.org</em></a><em>.</em>"#;
+    assert_eq!(
+        blindrss_core::extract::article_body_to_text(feed, SHORT_WAVE, false),
+        "Dune reporting starts here."
+    );
+    let unrelated =
+        blindrss_core::article_html::clean_article_html(html, "https://example.org/story", false);
+    assert!(unrelated.contains("Listen to Short Wave"));
+}
+
+#[test]
+fn hidden_brain_skip_link_lines_are_dropped() {
+    // hiddenbrain.org carries WordPress skip links; a whole-page
+    // flattening leaves them as standalone lines in the article text.
+    let url = "https://hiddenbrain.org/";
+    let text = "Skip to content\nSkip to footer\nThe story of modern American life is a story of stuff.\nOur houses are bigger than ever.\nHe taped a Skip to content sign to the door.";
+    let cleaned = blindrss_core::postprocess::postprocess_extracted_text(text, url, "");
+    assert!(cleaned.contains("The story of modern American life"));
+    assert!(cleaned.contains("He taped a Skip to content sign to the door."));
+    assert!(!cleaned.lines().any(|l| l.trim() == "Skip to content"));
+    assert!(!cleaned.lines().any(|l| l.trim() == "Skip to footer"));
+}
+
+#[test]
+fn indicator_drops_connect_block_and_subscribe_promo() {
+    // Live shape (nx-s1-6083959): one <p>, <br>-separated lines. The
+    // "Your Next Listen" lines are not in scope and must stay.
+    let url = "https://www.npr.org/2026/12/18/nx-s1-6083959/holiday-spending-dunesday-and-trump-media-goes-nuclear";
+    let html = r#"<div class="paragraphs-container"><p>On Indicators of the week we recap our favorite numbers from the news!<br><br>Fact checking by Leyla Doss<br><br><strong>Your Next Listen</strong><br>-<a href="http://lnk.to/2maD23">Trump's new Truth Social plan: pay $100K</a><br><br><strong>Connect with The Indicator from Planet Money</strong> <br>-<a href="https://npr.org/indicatornewsletter">The Indicator newsletter</a> - a weekly roundup of news, ideas and staff picks <br>-<a href="https://www.instagram.com/planetmoney/">Instagram</a>, <a href="https://www.tiktok.com/@planetmoney">TikTok</a> and <a href="https://www.youtube.com/playlist">YouTube</a> <br>-Find the <a href="https://lnk.to/i3AukBdDWE">Planet Money book</a> <br>-Find the <a href="https://shopnpr.org/products/game">Planet Money game, Sell Me A Sasquatch</a>, and other merch at the <a href="https://shopnpr.org/search">NPR Shop</a>!<br><br>Support public media by <a href="https://plus.npr.org/planetmoney">subscribing to NPR+</a> and enjoy perks for over 25 podcasts like this one. This show's perks include sponsor-free listening. Learn more at <a href="http://plus.npr.org">plus.npr.org</a>. <br></p></div>"#;
+    let ExtractOutcome::Article { text, .. } = extract_article(html, url, None) else {
+        panic!("Indicator story body must survive");
+    };
+    assert!(text.contains("On Indicators of the week"));
+    assert!(text.contains("Fact checking by Leyla Doss"));
+    assert!(text.contains("Your Next Listen"));
+    for junk in [
+        "Connect with The Indicator",
+        "Indicator newsletter",
+        "Instagram, TikTok and YouTube",
+        "Planet Money book",
+        "Sell Me A Sasquatch",
+        "Support public media",
+        "sponsor-free",
+    ] {
+        assert!(!text.contains(junk), "{junk} leaked into the plain reader");
+    }
+    let rich = blindrss_core::article_html::clean_article_html(html, url, false);
+    assert!(rich.contains("Fact checking by Leyla Doss"));
+    for junk in [
+        "Connect with The Indicator",
+        "Sell Me A Sasquatch",
+        "Support public media",
+    ] {
+        assert!(!rich.contains(junk), "{junk} leaked into Rich View");
+    }
+    // Em-dash bullet variant, as pasted from the feed.
+    let feed = "Indicators reporting.<br>–The Indicator newsletter — a weekly roundup of news, ideas and staff picks<br>–Instagram, TikTok and YouTube";
+    assert_eq!(
+        blindrss_core::extract::article_body_to_text(feed, url, false),
+        "Indicators reporting."
+    );
+}
 
 #[test]
 fn one_a_drops_caption_controls_and_repeated_promo() {

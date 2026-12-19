@@ -5138,7 +5138,11 @@ pub(crate) fn strip_npr_boilerplate<'a>(body: &'a str, url: &str) -> std::borrow
         "Find more of our programs",
         "pcm.adswizz.com",
         "Our weekly",
-        "Support public media with NPR+",
+        "Support public media",
+        "Interested in more",
+        "Spotify and Apple Podcasts",
+        "Connect with The Indicator",
+        "Indicator newsletter",
         "Follow:",
         "Merch:",
     ]
@@ -5156,8 +5160,15 @@ pub(crate) fn strip_npr_boilerplate<'a>(body: &'a str, url: &str) -> std::borrow
         LazyLock::new(|| Regex::new(r"(?i)<(?:ul|ol)\b[^>]*>\s*</(?:ul|ol)>").unwrap());
     static NPR_PLUS: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(concat!(
-            r"^Support public media with NPR\+ and enjoy perks for over \d+ podcasts like this one\. ",
-            r"This show['’]s perks include bonus episodes and sponsor-free listening\. Learn more at\s*plus\.npr\.org\.$",
+            r"^(?:Support public media (?:with NPR\+|by subscribing to NPR\+) and enjoy perks for over \d+ podcasts like this one\. ",
+            r"This show['’]s perks include (?:bonus episodes and )?sponsor-free listening\. Learn more at\s*plus\.npr\.org\.",
+            r"|Interested in more .+\? Email us your question at\s*\S+@npr\.org\.",
+            r"|Listen to .+ on Spotify and Apple Podcasts\.",
+            r"|Connect with The Indicator from Planet Money",
+            r"|The Indicator newsletter\s*[-—–]\s*a weekly roundup of news, ideas and staff picks",
+            r"|Instagram, TikTok and YouTube",
+            r"|Find the Planet Money book",
+            r"|Find the Planet Money game, Sell Me A Sasquatch, and other merch at the NPR Shop!)$",
         ))
         .unwrap()
     });
@@ -5176,7 +5187,7 @@ pub(crate) fn strip_npr_boilerplate<'a>(body: &'a str, url: &str) -> std::borrow
         .chain(std::iter::once((body.len(), body.len())))
     {
         let text = html_to_text_raw(&body[previous.1..next.0], false);
-        let text = text.trim_start_matches(['-', '•']).trim();
+        let text = text.trim_start_matches(['-', '•', '–', '—']).trim();
         if !text.is_empty() {
             let before = &body[previous.0..previous.1];
             let after = &body[next.0..next.1];

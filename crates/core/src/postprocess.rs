@@ -1383,6 +1383,19 @@ pub fn strip_leading_boilerplate(text: &str) -> String {
     text.to_string()
 }
 
+/// Drop standalone accessibility skip-link labels wherever a
+/// whole-page flattening left them; never prose lines.
+pub fn strip_skip_link_lines(text: &str) -> String {
+    text.split('\n')
+        .filter(|line| {
+            let line = line.trim();
+            !line.eq_ignore_ascii_case("Skip to content")
+                && !line.eq_ignore_ascii_case("Skip to footer")
+        })
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
 static PROXY_COOKIE_BLOCK_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"(?im)^[^\n]{0,160}\b(?:uses?|stores?|places?)\s+cookies\b.*$").unwrap()
 });
@@ -1552,6 +1565,11 @@ pub fn postprocess_extracted_text(text: &str, url: &str, published: &str) -> Str
 
     // Generic (all hosts): leading toolbar/ad/gallery chrome.
     t = strip_leading_boilerplate(&t);
+
+    // Generic (all hosts): accessibility skip links (hiddenbrain.org's
+    // "Skip to content" / "Skip to footer") flattened into body text.
+    // Standalone lines only: the same words inside a sentence stay.
+    t = strip_skip_link_lines(&t);
 
     // Generic (all hosts): leaked script/style source. Never on a
     // GitHub page: its diff hunks and code blocks ARE the content.

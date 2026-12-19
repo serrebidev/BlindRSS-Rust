@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.154
+
+- Short Wave and The Indicator articles no longer break for their podcast pitches. Short Wave skips its question invite, NPR+ line, and Spotify and Apple Podcasts line in the middle of the article. The Indicator skips its Connect block (newsletter, social accounts, Planet Money book and game merch) and its NPR+ subscription line. Hidden Brain articles no longer open with "Skip to content" and "Skip to footer". Reporting and production credits around those blocks stay.
+
 ## 0.1.153
 
 - NPR articles read without interruptions from the reported podcast promos. 1A skips repeated photo credits, caption controls, and its subscription pitch. Here & Now skips the AdsWizz notice and accompanying privacy link. Planet Money skips its newsletter, social, merch, and NPR+ blocks while keeping the book link and production credits. The cleanup applies to saved feed entries and fetched articles in both the plain reader and Rich View.
