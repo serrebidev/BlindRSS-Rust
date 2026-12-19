@@ -1498,6 +1498,8 @@ pub fn postprocess_extracted_text(text: &str, url: &str, published: &str) -> Str
     let netloc = netloc_of(url);
     let mut t = if host_matches(url, "androidauthority.com") {
         strip_android_authority_promo_text(&t, url).into_owned()
+    } else if host_matches(url, "npr.org") {
+        crate::extract::strip_npr_boilerplate(&t, url).into_owned()
     } else if netloc.ends_with("zdnet.com") {
         strip_zdnet_recommends_block(&t)
     } else if netloc.ends_with("thetyee.ca") {

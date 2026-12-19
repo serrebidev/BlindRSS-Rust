@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.153
+
+- NPR articles read without interruptions from the reported podcast promos. 1A skips repeated photo credits, caption controls, and its subscription pitch. Here & Now skips the AdsWizz notice and accompanying privacy link. Planet Money skips its newsletter, social, merch, and NPR+ blocks while keeping the book link and production credits. The cleanup applies to saved feed entries and fetched articles in both the plain reader and Rich View.
+
 ## 0.1.152
 
 - MacRumors articles no longer end with "Google favorites / See more MacRumors in Search / Weekly newsletter / Top stories in your inbox". MacRumors changed the wording of the promo block it puts after each article, and the new wording was trailing the article text in the plain reader. It is now cut in all its forms, glued into one run or split across lines, and already-stored articles are cleaned when displayed.

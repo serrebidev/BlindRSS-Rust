@@ -2036,6 +2036,10 @@ pub fn html_to_text_opts(html: &str, keep_alt: bool) -> String {
     html_to_text_with_structure(html, keep_alt, structure_options())
 }
 
+pub fn article_body_to_text(html: &str, url: &str, keep_alt: bool) -> String {
+    html_to_text_opts(&strip_npr_boilerplate(html, url), keep_alt)
+}
+
 fn html_to_text_raw(html: &str, keep_alt: bool) -> String {
     let mut out = String::with_capacity(html.len());
     let lower = html.to_ascii_lowercase();
@@ -2814,6 +2818,8 @@ pub fn extract_article_opts(
     feed_text: Option<&str>,
     keep_alt: bool,
 ) -> ExtractOutcome {
+    let npr_cleaned = strip_npr_boilerplate(html_in, url);
+    let html_in = &npr_cleaned;
     // CSS-only quizzes are removed before any extraction pass
     // reads the page (Python `_extract_text_any` does the same —
     // their prose otherwise vouches for itself everywhere).
@@ -2857,7 +2863,7 @@ pub fn extract_article_opts(
                 });
             let text = html_to_text_opts(&body, keep_alt);
             if !text.trim().is_empty() {
-                let feed = feed_text.map(|feed| html_to_text_opts(feed, keep_alt));
+                let feed = feed_text.map(|feed| article_body_to_text(feed, url, keep_alt));
                 let (text, source) = match feed {
                     Some(feed) if char_count(&feed) > char_count(&text) => (feed, "feed"),
                     _ => (text, "npr"),
@@ -2940,7 +2946,7 @@ fn extract_article_impl(
     // Feed bodies are stored HTML: convert once, so the length
     // comparisons and the feed fallbacks all work on the same clean
     // text the reader will show (never raw markup).
-    let feed_owned = feed_text.map(|t| html_to_text_opts(t, keep_alt));
+    let feed_owned = feed_text.map(|t| article_body_to_text(t, url, keep_alt));
     let feed_text = feed_owned.as_deref();
 
     // Base engine: rust-trafilatura, precision-first — Python's
@@ -5114,6 +5120,130 @@ pub fn expand_sky_flourish_tables(html: &str, url: &str) -> String {
 }
 
 // --- NPR text edition (Python core/npr.py download_text_only_html) ---
+
+/// NPR uses inline links and breaks in its show notes and list items in
+/// podcast feeds. Remove the matching blocks without flattening nearby links.
+pub(crate) fn strip_npr_boilerplate<'a>(body: &'a str, url: &str) -> std::borrow::Cow<'a, str> {
+    use std::borrow::Cow;
+
+    if !host_matches(url, "npr.org") {
+        return body.into();
+    }
+    let body = if body.contains("credit-caption") {
+        Cow::Owned(remove_elements(body, &|_, tag| has_class(tag, "credit-caption")).0)
+    } else {
+        Cow::Borrowed(body)
+    };
+    if ![
+        "Find more of our programs",
+        "pcm.adswizz.com",
+        "Our weekly",
+        "Support public media with NPR+",
+        "Follow:",
+        "Merch:",
+    ]
+    .iter()
+    .any(|marker| body.contains(marker))
+    {
+        return body;
+    }
+
+    static HTML_BREAK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)</?(?:p|div|ul|ol|li|br|section|h[1-6])\b[^>]*>").unwrap()
+    });
+    static LINE_BREAK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\r?\n").unwrap());
+    static EMPTY_LIST: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)<(?:ul|ol)\b[^>]*>\s*</(?:ul|ol)>").unwrap());
+    static NPR_PLUS: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(concat!(
+            r"^Support public media with NPR\+ and enjoy perks for over \d+ podcasts like this one\. ",
+            r"This show['’]s perks include bonus episodes and sponsor-free listening\. Learn more at\s*plus\.npr\.org\.$",
+        ))
+        .unwrap()
+    });
+    const ADSWIZZ: &str = "See pcm.adswizz.com for information about our collection and use of personal data for sponsorship and to manage your podcast sponsorship preferences.";
+
+    let boundaries = if HTML_BREAK.is_match(&body) {
+        &*HTML_BREAK
+    } else {
+        &*LINE_BREAK
+    };
+    let mut previous = (0, 0);
+    let mut blocks = Vec::new();
+    for next in boundaries
+        .find_iter(&body)
+        .map(|m| (m.start(), m.end()))
+        .chain(std::iter::once((body.len(), body.len())))
+    {
+        let text = html_to_text_raw(&body[previous.1..next.0], false);
+        let text = text.trim_start_matches(['-', '•']).trim();
+        if !text.is_empty() {
+            let before = &body[previous.0..previous.1];
+            let after = &body[next.0..next.1];
+            let opening = before.strip_prefix('<').and_then(|tag| {
+                tag.split(|c: char| c.is_ascii_whitespace() || c == '>')
+                    .next()
+            });
+            let wrapper = ["p", "li"].iter().any(|tag| {
+                opening.is_some_and(|open| open.eq_ignore_ascii_case(tag))
+                    && after.eq_ignore_ascii_case(&format!("</{tag}>"))
+            });
+            let span = if wrapper {
+                (previous.0, next.1)
+            } else if before.starts_with("<br") || before.ends_with('\n') {
+                (previous.0, next.0)
+            } else {
+                (previous.1, next.0)
+            };
+            blocks.push((text.to_owned(), span));
+        }
+        previous = next;
+    }
+
+    let mut removals = Vec::new();
+    let mut remaining = blocks.as_slice();
+    while let Some(((text, span), rest)) = remaining.split_first() {
+        let group: &[&str] = match text.as_str() {
+            "Follow:" => &["Instagram", "TikTok", "YouTube", "Facebook"],
+            "Merch:" => &["NPR Shop"],
+            ADSWIZZ => &["NPR Privacy Policy"],
+            _ => &[],
+        };
+        if !group.is_empty()
+            && rest.get(..group.len()).is_some_and(|following| {
+                following
+                    .iter()
+                    .zip(group)
+                    .all(|((text, _), label)| text == label)
+            })
+        {
+            removals.extend(remaining[..=group.len()].iter().map(|(_, span)| *span));
+            remaining = &rest[group.len()..];
+            continue;
+        }
+        if matches!(
+            text.as_str(),
+            ADSWIZZ | "Our weekly longform Planet Money newsletter" | "Our weekly Indicator round-up newsletter"
+        ) || text
+            .strip_suffix("plus.npr.org/the1a.")
+            .is_some_and(|prefix| {
+                prefix.trim_end() == "Find more of our programs online. Listen to 1A sponsor-free by signing up for 1A+ at"
+            })
+            || NPR_PLUS.is_match(text)
+        {
+            removals.push(*span);
+        }
+        remaining = rest;
+    }
+    if removals.is_empty() {
+        body
+    } else {
+        EMPTY_LIST
+            .replace_all(&remove_spans(&body, removals), "")
+            .into_owned()
+            .into()
+    }
+}
 
 /// Fetch NPR's own text-only edition of a story and strip the
 /// content-free "Related Story: NPR" insets it renders.

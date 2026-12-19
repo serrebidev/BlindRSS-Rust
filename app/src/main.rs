@@ -477,8 +477,11 @@ fn arbitrate_full_text(
     else {
         return outcome;
     };
-    let remote_text =
-        blindrss_core::extract::html_to_text_opts(&html, cfg.get_bool("show_image_alt", false));
+    let remote_text = blindrss_core::extract::article_body_to_text(
+        &html,
+        article_url,
+        cfg.get_bool("show_image_alt", false),
+    );
     // The server scrape is extraction output, so it runs the
     // same site postprocess as the local cascade before the
     // length comparison: page chrome must count toward
@@ -1177,8 +1180,7 @@ pub(crate) fn local_utc_offset_secs() -> i64 {
 /// rail (2026-11-09) — and the extraction postprocess never
 /// sees stored bodies. Run the evidenced site strip here at
 /// display time; the database keeps the raw server text.
-/// Only MacRumors is gated: other hosts stay raw until a
-/// report evidences their server chrome. MacRumors' own RSS
+/// MacRumors' own RSS
 /// bodies (any provider, local too) end with linkback lines
 /// and a "first appeared on MacRumors.com" trailer (owner's
 /// report, 2026-12-14), so its strip runs for every feed.
@@ -1191,8 +1193,11 @@ pub(crate) fn local_utc_offset_secs() -> i64 {
 pub(crate) fn hosted_body_for_display(
     _feed_id: &str,
     article_url: &str,
-    body_text: &str,
+    body_html: &str,
+    keep_alt: bool,
 ) -> String {
+    let body = blindrss_core::extract::article_body_to_text(body_html, article_url, keep_alt);
+    let body_text = body.as_str();
     if blindrss_core::postprocess::host_matches(article_url, "theatlantic.com") {
         blindrss_core::postprocess::strip_atlantic_cards_keep_layout(body_text)
     } else if blindrss_core::postprocess::host_matches(article_url, "windowslatest.com") {
@@ -1205,7 +1210,7 @@ pub(crate) fn hosted_body_for_display(
         blindrss_core::postprocess::strip_android_authority_promo_text(body_text, article_url)
             .into_owned()
     } else {
-        body_text.to_string()
+        body
     }
 }
 
@@ -2037,8 +2042,7 @@ fn rerender_current_article(
         .filter(|c| !c.trim().is_empty())
         .or_else(|| a.description.clone())
         .unwrap_or_else(|| "(no stored text)".to_string());
-    let body = blindrss_core::extract::html_to_text_opts(&raw_body, keep_alt);
-    let body = hosted_body_for_display(&a.feed_id, &a.url, &body);
+    let body = hosted_body_for_display(&a.feed_id, &a.url, &raw_body, keep_alt);
     set_reader_text(
         reader,
         &mut st.reader_place,
@@ -5681,8 +5685,7 @@ fn main() {
                 let cfg = blindrss_core::config::Config::load(&config_path()).unwrap_or_default();
                 show_image_alt_for(&cfg, st.db.as_ref(), &a.feed_id)
             };
-            let body = blindrss_core::extract::html_to_text_opts(&body, keep_alt);
-            let body = hosted_body_for_display(&a.feed_id, &a.url, &body);
+            let body = hosted_body_for_display(&a.feed_id, &a.url, &body, keep_alt);
             set_reader_text(
                 &reader,
                 &mut st.reader_place,
@@ -9560,12 +9563,12 @@ fn main() {
                                     .filter(|v| !v.trim().is_empty())
                                     .or(article.description.as_deref())
                                     .unwrap_or("");
-                                let body = blindrss_core::extract::html_to_text_opts(
+                                let body = hosted_body_for_display(
+                                    &article.feed_id,
+                                    &article.url,
                                     body,
                                     show_image_alt_for(&cfg, st.db.as_ref(), &article.feed_id),
                                 );
-                                let body =
-                                    hosted_body_for_display(&article.feed_id, &article.url, &body);
                                 format!(
                                     "{}\nDate: {}\nAuthor: {}\nLink: {}\n\n{}",
                                     article.title,
@@ -10180,8 +10183,7 @@ fn main() {
                 let text = if raw.trim().is_empty() {
                     "No feed description is available for this item.".to_string()
                 } else {
-                    let body = blindrss_core::extract::html_to_text_opts(&raw, keep_alt);
-                    hosted_body_for_display(&a.feed_id, &a.url, &body)
+                    hosted_body_for_display(&a.feed_id, &a.url, &raw, keep_alt)
                 };
                 dialogs::show_article_window(
                     "Feed Description",
@@ -15287,7 +15289,7 @@ mod ui_parity_tests {
         let url = "https://www.macrumors.com/guide/ios-27-3-features/";
         for feed in ["42", "miniflux:7"] {
             assert_eq!(
-                crate::hosted_body_for_display(feed, url, body),
+                crate::hosted_body_for_display(feed, url, body, false),
                 "Apple didn't say any were exploited."
             );
         }

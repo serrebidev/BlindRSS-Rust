@@ -78,3 +78,82 @@ fn npr_body_rule_is_host_scoped() {
         ExtractOutcome::Article { source: "npr", .. }
     ));
 }
+
+const ONE_A: &str =
+    "https://www.npr.org/2026/12/17/nx-s1-6083898/remembering-those-we-lost-in-2026";
+const HERE_NOW: &str = "https://www.npr.org/2026/12/18/nx-s1-6084120/why-utilities-want-to-put-a-battery-in-your-backyard";
+const PLANET_MONEY: &str =
+    "https://www.npr.org/2026/12/18/nx-s1-6084341/voupre-skincare-predatory-salespeople-warning";
+const ADSWIZZ: &str = r#"See <a href="https://pcm.adswizz.com">pcm.adswizz.com</a> for information about our collection and use of personal data for sponsorship and to manage your podcast sponsorship preferences.<br/><br/><a href="/about-npr/179878450/privacy-policy">NPR Privacy Policy</a>"#;
+
+#[test]
+fn one_a_drops_caption_controls_and_repeated_promo() {
+    let promo = r#"<em>Find more of our programs </em><a href="https://the1a.org/shows"><em>online</em></a><em>. Listen to 1A sponsor-free by signing up for 1A+ at</em><a href="https://plus.npr.org/1a"><em> </em></a><a href="https://plus.npr.org/the1a"><em>plus.npr.org/the1a</em></a><em>.</em>"#;
+    let html = format!(
+        r#"<div id="storytext"><p>The opening.</p><div class="image"><img alt="Bob Mackie" src="/photo.jpg"><div class="credit-caption"><div class="caption-wrap"><div class="caption"><p>Photo caption <b class="credit">Kevin Winter/Getty Images</b><b class="hide-caption"><b>hide caption</b></b></p></div><button class="toggle-caption"><b>toggle caption</b><abbr>i</abbr></button></div><span class="credit">Kevin Winter/Getty Images</span></div></div><p>The story continues.<br><br>{promo}<br><br>The reporting ends here.<br><br>{promo}</p></div>"#
+    );
+    let ExtractOutcome::Article { text, .. } =
+        blindrss_core::extract::extract_article_opts(&html, ONE_A, None, true)
+    else {
+        panic!("1A story body must survive");
+    };
+    assert_eq!(
+        text,
+        "The opening.\n\n[Image: Bob Mackie]\n\nThe story continues.\n\nThe reporting ends here."
+    );
+}
+
+#[test]
+fn here_and_now_ignores_sponsorship_in_feed_length() {
+    let article_text =
+        "Cities and utilities are linking home batteries to ease strain on the grid.";
+    let html = format!(r#"<div class="paragraphs-container"><p>{article_text}</p></div>"#);
+    let feed = format!("A shorter overview.<br/><br/>{ADSWIZZ}");
+    let ExtractOutcome::Article { text, source, .. } =
+        extract_article(&html, HERE_NOW, Some(&feed))
+    else {
+        panic!("Here and Now story body must survive");
+    };
+    assert_eq!(source, "npr");
+    assert_eq!(text, article_text);
+    assert_eq!(
+        blindrss_core::extract::article_body_to_text(&feed, HERE_NOW, false),
+        "A shorter overview."
+    );
+    let rich = blindrss_core::article_html::clean_article_html(&feed, HERE_NOW, false);
+    assert!(rich.contains("A shorter overview."));
+    assert!(!rich.contains("adswizz"));
+    assert!(!rich.contains("Privacy Policy"));
+}
+
+#[test]
+fn planet_money_keeps_reporting_book_link_and_production_credits() {
+    let promo = r#"<em>Support public media with NPR+ and enjoy perks for over 25 podcasts like this one. This show’s perks include bonus episodes and sponsor-free listening. Learn more at</em><a href="https://plus.npr.org/"><em> plus.npr.org</em></a><em>.</em>"#;
+    let common = r#"<p>Our reporting starts here.</p><p>Read:<br><a href="https://example.org/book">Our book</a>"#;
+    let end =
+        "<p>This episode was produced by James Sneed. Instagram appears in the reporting.</p>";
+    let feed = format!(
+        r#"{common}</p><ul><li>Our weekly longform <a href="/newsletter">Planet Money newsletter</a></li><li>Our weekly <a href="/indicator">Indicator round-up newsletter</a></li></ul><em>Follow:</em><br/><ul><li><a href="/instagram">Instagram</a></li><li>TikTok</li><li>YouTube</li><li>Facebook</li></ul><em>Merch:</em><br/><ul><li>NPR Shop</li></ul>{promo}{end}"#
+    );
+    let page = format!(
+        r#"<div class="paragraphs-container">{common}<br><em>- Our weekly longform </em><a href="/newsletter">Planet Money newsletter</a><br><em>- Our weekly </em><a href="/indicator">Indicator round-up newsletter</a></p><p><strong>Follow:</strong><br>- Instagram<br>- TikTok<br>- YouTube<br>- Facebook</p><p><strong>Merch:</strong><br>- NPR Shop</p><p>{promo}</p>{end}</div>"#
+    );
+    let ExtractOutcome::Article { text, .. } = extract_article(&page, PLANET_MONEY, None) else {
+        panic!("Planet Money story body must survive");
+    };
+    assert!(text.contains("Our reporting starts here."));
+    assert!(text.contains("Our book"));
+    assert!(text.contains("This episode was produced by James Sneed."));
+    for junk in ["newsletter", "Follow:", "Merch:", "TikTok", "sponsor-free"] {
+        assert!(!text.contains(junk), "{junk} leaked into the plain reader");
+    }
+    let rich = blindrss_core::article_html::clean_article_html(&feed, PLANET_MONEY, false);
+    assert!(rich.contains("https://example.org/book"));
+    assert!(rich.contains("This episode was produced by James Sneed."));
+    for junk in ["newsletter", "Follow:", "Merch:", "TikTok", "sponsor-free"] {
+        assert!(!rich.contains(junk), "{junk} leaked into Rich View");
+    }
+    let unrelated =
+        blindrss_core::article_html::clean_article_html(&feed, "https://example.org/story", false);
+    assert!(unrelated.contains("Planet Money newsletter"));
+}

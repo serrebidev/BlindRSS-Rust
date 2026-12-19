@@ -1464,8 +1464,12 @@ pub fn show_article_history(frame: &Frame, db: &Db, article: &blindrss_core::Art
         };
         Rc::new(move |idx: usize| {
             if let Some(v) = versions.get(idx) {
-                let body = blindrss_core::extract::html_to_text_opts(&v.content, keep_alt);
-                let body = crate::hosted_body_for_display(&history_feed, &history_url, &body);
+                let body = crate::hosted_body_for_display(
+                    &history_feed,
+                    &history_url,
+                    &v.content,
+                    keep_alt,
+                );
                 text.set_value(&format!("{}\n\n{}", v.title, body));
             }
         })

@@ -24,8 +24,8 @@ use regex::Regex;
 
 use crate::article_lang::{ContentLangSources, resolve_content_language};
 use crate::extract::{
-    attr_value, extract_focus, fetch_page_bytes, has_class, html_to_text, leaf_text,
-    remove_elements, strip_zero_width, tag_tokens,
+    attr_value, extract_focus, fetch_page_bytes, has_class, leaf_text, remove_elements,
+    strip_zero_width, tag_tokens,
 };
 use crate::postprocess::is_github_page_url;
 
@@ -1258,6 +1258,8 @@ pub fn clean_article_html(html: &str, url: &str, use_traf_prune: bool) -> String
     if html.is_empty() {
         return String::new();
     }
+    let npr_cleaned = crate::extract::strip_npr_boilerplate(html, url);
+    let html = &npr_cleaned;
     // CSS-only quizzes go first: the trafilatura prune below reads
     // the page too, and its ground-truth text would otherwise
     // vouch for the quiz's paragraphs (Python does the same).
@@ -1743,7 +1745,7 @@ fn feed_fallback_html(fallback_html: &str, url: &str) -> String {
     if !cleaned.is_empty() {
         return cleaned;
     }
-    let text = html_to_text(fallback_html);
+    let text = crate::extract::article_body_to_text(fallback_html, url, false);
     let text = text.trim();
     if text.is_empty() {
         return String::new();
