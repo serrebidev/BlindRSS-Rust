@@ -7,9 +7,10 @@
 //! Other platforms: unsupported (the Settings checkbox is
 //! disabled there, like Python).
 
-/// Whether start-at-login registration works on this platform.
+/// Whether start-at-login registration works on this platform. Windows
+/// never sees a Run key that a Microsoft Store package writes.
 pub fn supported() -> bool {
-    cfg!(target_os = "windows") || cfg!(target_os = "macos")
+    (cfg!(target_os = "windows") || cfg!(target_os = "macos")) && !crate::store_install()
 }
 
 /// The Settings checkbox label for this platform (Python

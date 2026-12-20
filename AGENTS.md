@@ -23,6 +23,14 @@ stated here and in `docs/PARITY.md`.
 - Keep this file current when something here goes stale.
 - Never edit `.github/workflows/` without the owner's direct OK.
 
+- Microsoft Store: `release.yml`'s `store` job packs the same Windows build as
+  an MSIX (`store/AppxManifest.xml`, product 9MVLP8MTTVNM), installs it on the
+  runner, checks that the database stays out of the app folder, and sends it
+  with `msstore`. It needs the secrets STORE_TENANT_ID, STORE_SELLER_ID,
+  STORE_CLIENT_ID and STORE_CLIENT_SECRET; without them it only warns. In the
+  app, `store_install()` turns off the updater and start at login, and puts
+  data in the user profile.
+
 ## System Overview
 - Stack: Rust (edition 2024), wxDragon 0.9.25 (wxWidgets GUI), SQLite via
   rusqlite (bundled), feed-rs for feed parsing, ureq (rustls) for HTTP.

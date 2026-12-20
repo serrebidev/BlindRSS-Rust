@@ -106,15 +106,37 @@ pub(crate) fn resource_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// True for the Program Files Windows installer distribution
-/// (Python's `is_windows_installed_build`): Windows plus the
-/// `.windows-installed` marker beside the executable. The Rust
-/// binary is always a built executable, so `sys.frozen` has no
-/// separate counterpart.
+/// True when running from an MSIX package, which is how the Microsoft
+/// Store installs BlindRSS. Its app folder is read-only, its registry
+/// writes are private to the package, and the Store delivers updates.
+pub(crate) fn store_install() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        #[link(name = "kernel32")]
+        unsafe extern "system" {
+            fn GetCurrentPackageFullName(length: *mut u32, name: *mut u16) -> i32;
+        }
+        const ERROR_INSUFFICIENT_BUFFER: i32 = 122;
+        let mut length = 0;
+        // SAFETY: a zero length with a null buffer only asks for the size.
+        let result = unsafe { GetCurrentPackageFullName(&mut length, std::ptr::null_mut()) };
+        result == ERROR_INSUFFICIENT_BUFFER
+    }
+    #[cfg(not(target_os = "windows"))]
+    {
+        false
+    }
+}
+
+/// True for a Windows install whose app folder is read-only: the
+/// Program Files distribution (Python's `is_windows_installed_build`,
+/// the `.windows-installed` marker beside the executable) or a
+/// Microsoft Store package. The Rust binary is always a built
+/// executable, so `sys.frozen` has no separate counterpart.
 fn windows_installed_build() -> bool {
     #[cfg(target_os = "windows")]
     {
-        app_dir().join(".windows-installed").is_file()
+        store_install() || app_dir().join(".windows-installed").is_file()
     }
     #[cfg(not(target_os = "windows"))]
     {
@@ -9087,6 +9109,10 @@ fn main() {
         // checks itself.
         let frame_up = frame;
         let act_update: Rc<dyn Fn()> = Rc::new(move || {
+            if store_install() {
+                open_in_browser("ms-windows-store://downloadsandupdates");
+                return;
+            }
             update::check(&frame_up, ship_shape::ui::CheckTrigger::Manual);
         });
         let frame_up_auto = frame;
@@ -13825,7 +13851,7 @@ fn main() {
             // on): ship-shape with the Automatic trigger — only an
             // available update surfaces, as a dialog the user
             // confirms before anything downloads.
-            if cfg.get_bool("auto_check_updates", true) {
+            if cfg.get_bool("auto_check_updates", true) && !store_install() {
                 let update_timer = Box::leak(Box::new(Timer::new(&frame)));
                 let update_start = act_update_auto.clone();
                 update_timer.on_tick(move |_| {
@@ -13843,6 +13869,13 @@ fn main() {
 #[cfg(test)]
 mod ui_parity_tests {
     use super::*;
+
+    /// Package identity drives the data folder, so an unpackaged build
+    /// must never be taken for a Microsoft Store install.
+    #[test]
+    fn unpackaged_build_is_not_a_store_install() {
+        assert!(!store_install());
+    }
 
     fn article(url: &str, media: Option<&str>) -> Article {
         Article {

@@ -905,6 +905,9 @@ pub fn show_settings(frame: &Frame, config_path: &Path) -> Option<&'static str> 
         "Check for updates on startup",
         cfg.get_bool("auto_check_updates", true),
     );
+    if crate::store_install() {
+        auto_check_cb.enable(false);
+    }
     // Start at login (Python windows_integration): the checkbox
     // mirrors the config key; saving applies the OS registration
     // when the value changed. Disabled where unsupported.

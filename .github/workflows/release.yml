@@ -423,3 +423,84 @@ jobs:
       # upload, publish) happens inside the server-side
       # publisher, which also enforces the "every asset and its
       # signature arrived" rule before publishing.
+
+  # The same Windows build, sent to the Microsoft Store as an MSIX update.
+  # Runs after publish, so a Store problem never holds back a release.
+  store:
+    name: Microsoft Store update
+    needs: [package, publish]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      STORE_CLIENT_SECRET: ${{ secrets.STORE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.release_tag || github.ref }}
+
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: BlindRSS-${{ env.TAG }}-Windows
+
+      - name: Pack the MSIX
+        shell: pwsh
+        run: |
+          $version = (Select-String -Path app/Cargo.toml -Pattern '^version = "(\d+\.\d+\.\d+)"').Matches[0].Groups[1].Value
+          7z x BlindRSS.zip -omsix | Out-Null
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item store/StoreAssets msix -Recurse
+          (Get-Content store/AppxManifest.xml -Raw).Replace('Version="0.0.0.0"', "Version=`"$version.0`"") |
+            Set-Content msix/AppxManifest.xml
+          $makeappx = Get-ChildItem 'C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64/makeappx.exe' |
+            Sort-Object { [version]$_.Directory.Parent.Name } | Select-Object -Last 1
+          & $makeappx pack /d msix /p BlindRSS.msix /o | Select-Object -Last 3
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+
+      # A Store install cannot write to its own folder, and BlindRSS gives no
+      # error when its database cannot be saved, so check where the data goes.
+      - name: Packaged data folder test
+        shell: pwsh
+        run: |
+          $key = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key AllowDevelopmentWithoutDevLicense 1 -Type DWord
+          Add-AppxPackage -Register msix/AppxManifest.xml
+          $package = Get-AppxPackage SerrebiDev.BlindRSS
+          Start-Process "shell:AppsFolder\$($package.PackageFamilyName)!AppBlindRSS"
+          $folders = "$env:LOCALAPPDATA\Packages\$($package.PackageFamilyName)\LocalCache\Roaming\BlindRSS", "$env:APPDATA\BlindRSS"
+          $saved = $null
+          foreach ($i in 1..60) {
+            $saved = $folders | ForEach-Object { Join-Path $_ rss.db } | Where-Object { Test-Path $_ }
+            if ($saved) { break }
+            Start-Sleep 1
+          }
+          Get-Process blindrss -ErrorAction Ignore | Stop-Process -Force
+          if (Test-Path msix/rss.db) { throw 'BlindRSS saved its database in the app folder.' }
+          if (-not $saved) { throw 'BlindRSS saved no database.' }
+          "Database saved in $saved"
+
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          compression-level: 0
+          name: BlindRSS-${{ env.TAG }}-Store
+          path: BlindRSS.msix
+
+      - name: Say that Store publishing is not set up
+        if: ${{ !inputs.dry_run && env.STORE_CLIENT_SECRET == '' }}
+        run: echo "::warning::STORE_CLIENT_SECRET is not set, so nothing was sent to the Microsoft Store."
+
+      - uses: microsoft/microsoft-store-apppublisher@v1.4
+        if: ${{ !inputs.dry_run && env.STORE_CLIENT_SECRET != '' }}
+
+      - name: Send the update to the Microsoft Store
+        if: ${{ !inputs.dry_run && env.STORE_CLIENT_SECRET != '' }}
+        shell: pwsh
+        env:
+          STORE_TENANT_ID: ${{ secrets.STORE_TENANT_ID }}
+          STORE_SELLER_ID: ${{ secrets.STORE_SELLER_ID }}
+          STORE_CLIENT_ID: ${{ secrets.STORE_CLIENT_ID }}
+        run: |
+          msstore reconfigure --tenantId $env:STORE_TENANT_ID --sellerId $env:STORE_SELLER_ID --clientId $env:STORE_CLIENT_ID --clientSecret $env:STORE_CLIENT_SECRET
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          msstore publish "$PWD/BlindRSS.msix" -id 9MVLP8MTTVNM
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }

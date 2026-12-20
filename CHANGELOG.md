@@ -6,6 +6,11 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.155
+
+- BlindRSS installed from the Microsoft Store now keeps its feeds and settings. A Store install cannot write to its own program folder, so on a PC that had never run BlindRSS nothing was saved. The data now goes in your user profile.
+- In the Store version, updates come from the Microsoft Store. BlindRSS no longer offers to replace itself at startup, and Check for Updates opens the Store's updates page. The "Check for updates on startup" and "Start BlindRSS when Windows starts" settings are unavailable there. The download from the releases page works as before.
+
 ## 0.1.154
 
 - Short Wave and The Indicator articles no longer break for their podcast pitches. Short Wave skips its question invite, NPR+ line, and Spotify and Apple Podcasts line in the middle of the article. The Indicator skips its Connect block (newsletter, social accounts, Planet Money book and game merch) and its NPR+ subscription line. Hidden Brain articles no longer open with "Skip to content" and "Skip to footer". Reporting and production credits around those blocks stay.
