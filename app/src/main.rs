@@ -19,6 +19,8 @@ mod dialogs;
 mod help;
 mod hotkey;
 mod keys;
+#[cfg(target_os = "linux")]
+mod linux_tray;
 mod media_backend;
 mod msaa_names;
 mod player;
@@ -5138,7 +5140,41 @@ fn main() {
             .ok()
             .and_then(|db| db.unread_split().ok())
             .unwrap_or((0, 0));
-        if let Some(bmp) = tray_icon_bitmap() {
+        // Linux first choice: a StatusNotifierItem (see linux_tray.rs).
+        // wx's GtkStatusIcon is a nameless XEmbed plug to a screen
+        // reader there, so Enter and the context menu cannot open it;
+        // when an SNI host is running, it replaces the wx icon instead
+        // of doubling it.
+        #[cfg(target_os = "linux")]
+        let linux_tray: Option<Rc<linux_tray::LinuxTray>> = linux_tray::spawn(
+            linux_tray::Labels {
+                unread_template: t("Unread: {count}").to_string(),
+                restore: t("&Restore").to_string(),
+                player_toggle: t("Show/Hide &Player").to_string(),
+                refresh: t("Refresh &Feeds").to_string(),
+                play_pause: t("Play/Pause").to_string(),
+                stop: t("Stop").to_string(),
+                rewind: t("Rewind").to_string(),
+                forward: t("Fast Forward").to_string(),
+                volume_up: t("Volume Up").to_string(),
+                volume_down: t("Volume Down").to_string(),
+                exit: t("E&xit").to_string(),
+            },
+            Db::open(&db_path())
+                .ok()
+                .and_then(|db| db.unread_count(None).ok())
+                .map(|n| n as i64)
+                .unwrap_or(0),
+            blindrss_core::notify::tray_tooltip(tray_split0.0, tray_split0.1),
+        )
+        .map(Rc::new);
+        #[cfg(target_os = "linux")]
+        let use_sni = linux_tray.is_some();
+        #[cfg(not(target_os = "linux"))]
+        let use_sni = false;
+        if !use_sni
+            && let Some(bmp) = tray_icon_bitmap()
+        {
             tray.set_icon(
                 &bmp,
                 &blindrss_core::notify::tray_tooltip(tray_split0.0, tray_split0.1),
@@ -5185,7 +5221,9 @@ fn main() {
             .append_item(TRAY_EXIT, &t("E&xit"), "")
             .build();
         tray_menu.enable_item(TRAY_UNREAD, false);
-        tray.set_popup_menu(&mut tray_menu);
+        if !use_sni {
+            tray.set_popup_menu(&mut tray_menu);
+        }
         let tray_menu = Rc::new(RefCell::new(tray_menu));
         // Set once the real actions exist (below); the tray menu
         // and close handler consult these slots.
@@ -5203,7 +5241,7 @@ fn main() {
             // wx has no taskbar mouse events on macOS; the tray
             // menu's Show item is the restore path there.
             #[cfg(any(target_os = "windows", target_os = "linux"))]
-            {
+            if !use_sni {
                 let frame_tray = frame;
                 tray.on_left_double_click(move |_| {
                     frame_tray.iconize(false);
@@ -5212,7 +5250,7 @@ fn main() {
                 });
             }
         }
-        {
+        if !use_sni {
             let frame_tray = frame;
             let slot = tray_refresh_slot.clone();
             let play_slot = tray_play_slot.clone();
@@ -12297,6 +12335,14 @@ fn main() {
 
         let timer = Box::leak(Box::new(Timer::new(&frame)));
         let tray_menu_tick = tray_menu.clone();
+        #[cfg(target_os = "linux")]
+        let linux_tray_tick = linux_tray.clone();
+        #[cfg(target_os = "linux")]
+        let tray_refresh_tick = tray_refresh_slot.clone();
+        #[cfg(target_os = "linux")]
+        let tray_play_tick = tray_play_slot.clone();
+        #[cfg(target_os = "linux")]
+        let quit_tick = quit_flag.clone();
         let notification_center_tick = notification_center.clone();
         let tray_unread_last = Rc::new(std::cell::Cell::new(tray_unread0));
         let tray_split_last = Rc::new(std::cell::Cell::new(tray_split0));
@@ -12310,6 +12356,54 @@ fn main() {
         let auto_ft_tick = act_fulltext.clone();
         let language_tick = language.clone();
         timer.on_tick(move |_| {
+            // Linux tray (StatusNotifierItem): run what the panel asked
+            // for, exactly as the wx tray menu handlers do.
+            #[cfg(target_os = "linux")]
+            if let Some(lt) = &linux_tray_tick {
+                while let Ok(command) = lt.commands.try_recv() {
+                    match command {
+                        linux_tray::TrayCommand::Show => {
+                            frame_tick.iconize(false);
+                            frame_tick.show(true);
+                            frame_tick.raise();
+                        }
+                        linux_tray::TrayCommand::Refresh => {
+                            if let Some(action) = tray_refresh_tick.borrow().as_ref() {
+                                action();
+                            }
+                        }
+                        linux_tray::TrayCommand::PlayerToggle => {
+                            player::dispatch_command("player.show_hide");
+                        }
+                        linux_tray::TrayCommand::PlayPause => {
+                            if !player::dispatch_command("player.play_pause")
+                                && let Some(action) = tray_play_tick.borrow().as_ref()
+                            {
+                                action();
+                            }
+                        }
+                        linux_tray::TrayCommand::Stop => {
+                            player::dispatch_command("player.stop");
+                        }
+                        linux_tray::TrayCommand::Rewind => {
+                            player::dispatch_command("player.rewind");
+                        }
+                        linux_tray::TrayCommand::Forward => {
+                            player::dispatch_command("player.forward");
+                        }
+                        linux_tray::TrayCommand::VolumeUp => {
+                            player::dispatch_command("player.volume_up");
+                        }
+                        linux_tray::TrayCommand::VolumeDown => {
+                            player::dispatch_command("player.volume_down");
+                        }
+                        linux_tray::TrayCommand::Exit => {
+                            quit_tick.set(true);
+                            frame_tick.close(true);
+                        }
+                    }
+                }
+            }
             // Deferred half of the Alt+Tab focus restore (see
             // hotkey.rs PENDING_FRAME): wx can settle its default
             // tree focus after the subclass's immediate restore,
@@ -12495,7 +12589,18 @@ fn main() {
                     .unwrap_or(0);
                 if tray_unread_last.get() != total {
                     tray_unread_last.set(total);
+                    #[cfg(target_os = "linux")]
+                    if let Some(lt) = &linux_tray_tick {
+                        lt.set_unread(total as i64);
+                    }
+                    #[cfg(not(target_os = "linux"))]
                     if let Some(item) = tray_menu_tick.borrow().find_item(TRAY_UNREAD) {
+                        item.set_label(&format!("Unread: {total}"));
+                    }
+                    #[cfg(target_os = "linux")]
+                    if linux_tray_tick.is_none()
+                        && let Some(item) = tray_menu_tick.borrow().find_item(TRAY_UNREAD)
+                    {
                         item.set_label(&format!("Unread: {total}"));
                     }
                 }
@@ -12510,7 +12615,23 @@ fn main() {
                     .unwrap_or((0, 0));
                 if tray_split_last.get() != split {
                     tray_split_last.set(split);
+                    #[cfg(target_os = "linux")]
+                    if let Some(lt) = &linux_tray_tick {
+                        lt.set_tooltip(blindrss_core::notify::tray_tooltip(
+                            split.0, split.1,
+                        ));
+                    }
+                    #[cfg(not(target_os = "linux"))]
                     if let Some(bmp) = tray_icon_bitmap() {
+                        tray.set_icon(
+                            &bmp,
+                            &blindrss_core::notify::tray_tooltip(split.0, split.1),
+                        );
+                    }
+                    #[cfg(target_os = "linux")]
+                    if linux_tray_tick.is_none()
+                        && let Some(bmp) = tray_icon_bitmap()
+                    {
                         tray.set_icon(
                             &bmp,
                             &blindrss_core::notify::tray_tooltip(split.0, split.1),
