@@ -2037,7 +2037,8 @@ pub fn html_to_text_opts(html: &str, keep_alt: bool) -> String {
 }
 
 pub fn article_body_to_text(html: &str, url: &str, keep_alt: bool) -> String {
-    html_to_text_opts(&strip_npr_boilerplate(html, url), keep_alt)
+    let cleaned = strip_npr_boilerplate(html, url);
+    html_to_text_opts(&strip_thisamericanlife_boilerplate(&cleaned, url), keep_alt)
 }
 
 fn html_to_text_raw(html: &str, keep_alt: bool) -> String {
@@ -2820,6 +2821,8 @@ pub fn extract_article_opts(
 ) -> ExtractOutcome {
     let npr_cleaned = strip_npr_boilerplate(html_in, url);
     let html_in = &npr_cleaned;
+    let tal_cleaned = strip_thisamericanlife_boilerplate(html_in, url);
+    let html_in = &tal_cleaned;
     // CSS-only quizzes are removed before any extraction pass
     // reads the page (Python `_extract_text_any` does the same —
     // their prose otherwise vouches for itself everywhere).
@@ -5251,6 +5254,89 @@ pub(crate) fn strip_npr_boilerplate<'a>(body: &'a str, url: &str) -> std::borrow
     } else {
         EMPTY_LIST
             .replace_all(&remove_spans(&body, removals), "")
+            .into_owned()
+            .into()
+    }
+}
+
+/// This American Life's podcast feed pads every episode description
+/// with a subscription pitch near the top and a transcript/privacy
+/// footer at the bottom (Brandon's report, 2026-12-20, episode 904).
+/// The episode pages carry neither block; both live only in the
+/// feed's description HTML. Drop a block when its text starts with
+/// one of the stable cores: the pitch's second sentence is seasonal
+/// (a holiday-gift line at Christmas), so the match stops at
+/// "listen ad-free".
+pub(crate) fn strip_thisamericanlife_boilerplate<'a>(
+    body: &'a str,
+    url: &str,
+) -> std::borrow::Cow<'a, str> {
+    if !host_matches(url, "thisamericanlife.org") {
+        return body.into();
+    }
+    if !body.contains("This American Life Partner")
+        && !body.contains("Transcripts are available at")
+    {
+        return body.into();
+    }
+
+    static HTML_BREAK: LazyLock<Regex> = LazyLock::new(|| {
+        Regex::new(r"(?i)</?(?:p|div|ul|ol|li|br|section|h[1-6])\b[^>]*>").unwrap()
+    });
+    static LINE_BREAK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"\r?\n").unwrap());
+    static EMPTY_LIST: LazyLock<Regex> =
+        LazyLock::new(|| Regex::new(r"(?i)<(?:ul|ol)\b[^>]*>\s*</(?:ul|ol)>").unwrap());
+
+    let boundaries = if HTML_BREAK.is_match(body) {
+        &*HTML_BREAK
+    } else {
+        &*LINE_BREAK
+    };
+    let mut previous = (0, 0);
+    let mut blocks = Vec::new();
+    for next in boundaries
+        .find_iter(body)
+        .map(|m| (m.start(), m.end()))
+        .chain(std::iter::once((body.len(), body.len())))
+    {
+        let text = html_to_text_raw(&body[previous.1..next.0], false);
+        let text = text.trim_start_matches(['-', '•', '–', '—']).trim();
+        if !text.is_empty() {
+            let before = &body[previous.0..previous.1];
+            let after = &body[next.0..next.1];
+            let opening = before.strip_prefix('<').and_then(|tag| {
+                tag.split(|c: char| c.is_ascii_whitespace() || c == '>')
+                    .next()
+            });
+            let wrapper = ["p", "li"].iter().any(|tag| {
+                opening.is_some_and(|open| open.eq_ignore_ascii_case(tag))
+                    && after.eq_ignore_ascii_case(&format!("</{tag}>"))
+            });
+            let span = if wrapper {
+                (previous.0, next.1)
+            } else if before.starts_with("<br") || before.ends_with('\n') {
+                (previous.0, next.0)
+            } else {
+                (previous.1, next.0)
+            };
+            blocks.push((text.to_owned(), span));
+        }
+        previous = next;
+    }
+
+    let removals: Vec<(usize, usize)> = blocks
+        .iter()
+        .filter(|(text, _)| {
+            text.starts_with("Become a This American Life Partner to listen ad-free")
+                || text.starts_with("Transcripts are available at thisamericanlife.org")
+        })
+        .map(|(_, span)| *span)
+        .collect();
+    if removals.is_empty() {
+        body.into()
+    } else {
+        EMPTY_LIST
+            .replace_all(&remove_spans(body, removals), "")
             .into_owned()
             .into()
     }

@@ -1259,7 +1259,8 @@ pub fn clean_article_html(html: &str, url: &str, use_traf_prune: bool) -> String
         return String::new();
     }
     let npr_cleaned = crate::extract::strip_npr_boilerplate(html, url);
-    let html = &npr_cleaned;
+    let tal_cleaned = crate::extract::strip_thisamericanlife_boilerplate(&npr_cleaned, url);
+    let html = &tal_cleaned;
     // CSS-only quizzes go first: the trafilatura prune below reads
     // the page too, and its ground-truth text would otherwise
     // vouch for the quiz's paragraphs (Python does the same).

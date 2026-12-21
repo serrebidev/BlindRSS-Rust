@@ -1513,6 +1513,8 @@ pub fn postprocess_extracted_text(text: &str, url: &str, published: &str) -> Str
         strip_android_authority_promo_text(&t, url).into_owned()
     } else if host_matches(url, "npr.org") {
         crate::extract::strip_npr_boilerplate(&t, url).into_owned()
+    } else if host_matches(url, "thisamericanlife.org") {
+        crate::extract::strip_thisamericanlife_boilerplate(&t, url).into_owned()
     } else if netloc.ends_with("zdnet.com") {
         strip_zdnet_recommends_block(&t)
     } else if netloc.ends_with("thetyee.ca") {

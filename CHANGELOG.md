@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.156
+
+- This American Life episodes no longer open with the "Become a This American Life Partner" subscription pitch or end with the transcripts, privacy policy and sponsor message lines. Both blocks ride along in the podcast feed's episode descriptions; the episode text itself is unchanged. The cleanup applies to the plain reader, Rich View and already-stored episodes.
+
 ## 0.1.155
 
 - BlindRSS installed from the Microsoft Store now keeps its feeds and settings. A Store install cannot write to its own program folder, so on a PC that had never run BlindRSS nothing was saved. The data now goes in your user profile.
