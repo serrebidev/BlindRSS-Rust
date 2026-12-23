@@ -6,6 +6,10 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.158
+
+- Forum threads no longer end silently when part of the thread could not be loaded. If a Lemmy, Discourse or Reddit thread stops early because a later page failed or a size limit was reached, the thread now ends with a plain line saying it was truncated and how many comments or posts are shown, matching the Android edition.
+
 ## 0.1.157
 
 - Fix the Linux tray icon so it can be opened from the keyboard (Enter and the context menu now work, as with Telegram and Discord).

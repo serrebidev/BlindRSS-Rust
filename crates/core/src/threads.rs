@@ -475,7 +475,26 @@ fn lemmy_comment_body_html(comment: &Value) -> String {
 /// comments in the order supplied (the API's Old sort with
 /// stable depth paths), one `<section>` per block. Returns
 /// the document title with the document.
+/// Plain-text truncation lines (Android 0.18.1 wording): a
+/// forum thread cut short by a failed page or a cap must say
+/// so instead of rendering silently partial.
+fn comments_truncated_notice(count: usize) -> String {
+    format!("Comments truncated: showing the first {count} comments.")
+}
+
+fn posts_truncated_notice(count: usize) -> String {
+    format!("Thread truncated: showing the first {count} posts.")
+}
+
 pub fn lemmy_thread_document(post_view: &Value, comments: &[Value]) -> Option<(String, String)> {
+    lemmy_thread_document_inner(post_view, comments, None)
+}
+
+fn lemmy_thread_document_inner(
+    post_view: &Value,
+    comments: &[Value],
+    notice: Option<&str>,
+) -> Option<(String, String)> {
     let post = post_view.get("post").filter(|p| p.is_object())?;
     if !truthy(post.get("id")) {
         return None;
@@ -524,6 +543,12 @@ pub fn lemmy_thread_document(post_view: &Value, comments: &[Value]) -> Option<(S
             block.body_html
         ));
     }
+    if let Some(notice) = notice {
+        sections.push_str(&format!(
+            "<section class=\"blindrss-lemmy-post\"><p>{}</p></section>",
+            github::escape(notice)
+        ));
+    }
     let document = format!(
         "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>{}</title><meta name=\"author\" content=\"{}\"></head><body><article data-blindrss-lemmy-thread=\"1\">{}</article></body></html>",
         github::escape(&title),
@@ -554,6 +579,8 @@ fn lemmy_api_html(
     let mut comments: Vec<Value> = Vec::new();
     let mut seen_ids: HashSet<String> = HashSet::new();
     let mut cursor = String::new();
+    let mut truncated = false;
+    let mut finished = false;
     for page in 1..=LEMMY_MAX_COMMENT_REQUESTS {
         let mut url = format!(
             "{api_root}/comment/list?post_id={post_id}&sort=Old&max_depth=999&limit={LEMMY_COMMENT_PAGE_SIZE}"
@@ -577,7 +604,9 @@ fn lemmy_api_html(
             if page == 1 {
                 return None;
             }
-            return lemmy_thread_document(&post_view, &comments);
+            truncated = true;
+            finished = true;
+            break;
         };
         let page_len = page_comments.len();
         let mut new_count = 0usize;
@@ -608,6 +637,10 @@ fn lemmy_api_html(
             }
         }
         if comments.len() >= LEMMY_MAX_COMMENTS || page_len == 0 || new_count == 0 {
+            if comments.len() >= LEMMY_MAX_COMMENTS && page_len >= LEMMY_COMMENT_PAGE_SIZE {
+                truncated = true;
+            }
+            finished = true;
             break;
         }
         if api_version >= 4 {
@@ -619,14 +652,21 @@ fn lemmy_api_html(
                 .trim()
                 .to_string();
             if next_cursor.is_empty() || next_cursor == cursor {
+                finished = true;
                 break;
             }
             cursor = next_cursor;
         } else if page_len < LEMMY_COMMENT_PAGE_SIZE {
+            finished = true;
             break;
         }
     }
-    lemmy_thread_document(&post_view, &comments)
+    if !finished {
+        // Request cap reached while more pages were indicated.
+        truncated = true;
+    }
+    let notice = truncated.then(|| comments_truncated_notice(comments.len()));
+    lemmy_thread_document_inner(&post_view, &comments, notice.as_deref())
 }
 
 /// Python `_download_lemmy_thread_html` with the fetch seam
@@ -1150,6 +1190,7 @@ pub fn reddit_thread_html_from_payload(
     for node in &comment_nodes {
         collector.visit(node);
     }
+    let mut truncated = false;
     let mut requested: HashSet<String> = HashSet::new();
     let mut request_count = 0usize;
     while (!collector.pending_ids.is_empty() || !collector.pending_continue.is_empty())
@@ -1164,16 +1205,19 @@ pub fn reddit_thread_html_from_payload(
             let url = format!(
                 "https://www.reddit.com/r/{subreddit}/comments/{article_id}/_/{parent_comment_id}.json?raw_json=1&limit=500&depth=10&sort=confidence"
             );
-            if let Some(nodes) = get(&url).and_then(|c| {
+            match get(&url).and_then(|c| {
                 c.get(1)
                     .and_then(|l| l.get("data"))
                     .and_then(|d| d.get("children"))
                     .and_then(|c| c.as_array())
                     .cloned()
             }) {
-                for thing in &nodes {
-                    collector.visit(thing);
+                Some(nodes) => {
+                    for thing in &nodes {
+                        collector.visit(thing);
+                    }
                 }
+                None => truncated = true,
             }
             continue;
         }
@@ -1203,10 +1247,18 @@ pub fn reddit_thread_html_from_payload(
                 .and_then(|t| t.as_array())
                 .cloned()
         });
-        let Some(things) = things else { break };
+        let Some(things) = things else {
+            truncated = true;
+            break;
+        };
         for thing in &things {
             collector.visit(thing);
         }
+    }
+    if !collector.pending_ids.is_empty() || !collector.pending_continue.is_empty() {
+        // Expansion stopped at a request or comment cap with
+        // comments still outstanding.
+        truncated = true;
     }
 
     // Rebuild parent/child order after morechildren's flat
@@ -1265,6 +1317,14 @@ pub fn reddit_thread_html_from_payload(
     let document = reddit_thread_document(&title, &str_field(&post, "author"), &blocks);
     if document.is_empty() {
         None
+    } else if truncated {
+        let notice = comments_truncated_notice(blocks.len().saturating_sub(1));
+        let document = document.replacen(
+            "</article>",
+            &format!("<section class=\"blindrss-reddit-post\"><p>{notice}</p></section></article>"),
+            1,
+        );
+        Some((title, document))
     } else {
         Some((title, document))
     }
@@ -1418,17 +1478,18 @@ fn discourse_thread_from(
         .iter()
         .filter_map(|p| p.get("id").map(|v| v.to_string()))
         .collect();
-    let wanted: Vec<String> = stream
+    let stream_ids: Vec<String> = stream
         .get("stream")
         .and_then(|v| v.as_array())
-        .map(|ids| {
-            ids.iter()
-                .take(DISCOURSE_MAX_POSTS)
-                .map(|v| v.to_string())
-                .filter(|id| !seen_ids.contains(id))
-                .collect()
-        })
+        .map(|ids| ids.iter().map(|v| v.to_string()).collect())
         .unwrap_or_default();
+    let mut truncated = stream_ids.len() > DISCOURSE_MAX_POSTS;
+    let wanted: Vec<String> = stream_ids
+        .iter()
+        .take(DISCOURSE_MAX_POSTS)
+        .filter(|id| !seen_ids.contains(*id))
+        .cloned()
+        .collect();
     for batch in wanted.chunks(DISCOURSE_POST_BATCH) {
         let query = batch
             .iter()
@@ -1436,6 +1497,7 @@ fn discourse_thread_from(
             .collect::<Vec<_>>()
             .join("&");
         let Some(page) = get(&format!("{origin}/t/{id}/posts.json?{query}")) else {
+            truncated = true;
             break;
         };
         let page_posts = page
@@ -1444,7 +1506,10 @@ fn discourse_thread_from(
             .or_else(|| page.get("posts"))
             .and_then(|v| v.as_array())
             .cloned();
-        let Some(page_posts) = page_posts else { break };
+        let Some(page_posts) = page_posts else {
+            truncated = true;
+            break;
+        };
         for post in page_posts {
             if !post.is_object() {
                 continue;
@@ -1495,8 +1560,16 @@ fn discourse_thread_from(
         out.push(heading);
         out.push(crate::extract::html_to_text(&cooked));
     }
+    if wanted.iter().any(|id| !seen_ids.contains(id)) {
+        // A batch answered partially (or a wanted post never
+        // arrived): the thread is incomplete and must say so.
+        truncated = true;
+    }
     if out.is_empty() {
         return None;
+    }
+    if truncated {
+        out.push(posts_truncated_notice(out.len() / 2));
     }
     Some((title, out.join("\n\n")))
 }
@@ -1504,6 +1577,65 @@ fn discourse_thread_from(
 mod discourse_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn discourse_failed_batch_adds_truncation_notice() {
+        let topic = json!({
+            "title": "Big topic",
+            "post_stream": {
+                "posts": [
+                    {"id": 10, "post_number": 1, "username": "alice", "created_at": "2026-01-01", "cooked": "<p>First</p>"},
+                    {"id": 11, "post_number": 2, "username": "bob", "name": "Bob B", "created_at": "2026-01-02", "cooked": "<p>Second</p>"}
+                ],
+                "stream": [10, 11, 12]
+            }
+        });
+        let mut calls = 0;
+        let (_title, text) = discourse_thread_from("https://forum.example", "42", &mut |_url| {
+            calls += 1;
+            if calls == 1 {
+                Some(topic.clone())
+            } else {
+                None
+            }
+        })
+        .unwrap();
+        assert!(text.contains("First"), "{text}");
+        assert!(
+            text.contains("Thread truncated: showing the first 2 posts."),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn discourse_partial_batch_adds_truncation_notice() {
+        let topic = json!({
+            "title": "Big topic",
+            "post_stream": {
+                "posts": [
+                    {"id": 10, "post_number": 1, "username": "alice", "created_at": "2026-01-01", "cooked": "<p>First</p>"}
+                ],
+                "stream": [10, 11, 12]
+            }
+        });
+        let page = json!({"post_stream": {"posts": [
+            {"id": 11, "post_number": 2, "username": "bob", "created_at": "2026-01-02", "cooked": "<p>Second</p>"}
+        ]}});
+        let mut calls = 0;
+        let (_title, text) = discourse_thread_from("https://forum.example", "42", &mut |_url| {
+            calls += 1;
+            if calls == 1 {
+                Some(topic.clone())
+            } else {
+                Some(page.clone())
+            }
+        })
+        .unwrap();
+        assert!(
+            text.contains("Thread truncated: showing the first 2 posts."),
+            "{text}"
+        );
+    }
 
     #[test]
     fn discourse_fetches_missing_posts_in_batches_and_sorts_by_number() {
@@ -2204,7 +2336,59 @@ mod reddit_lemmy_tests {
         })
         .unwrap();
         assert_eq!(title, "Big thread");
-        assert_eq!(count_occurrences(&doc, "<section"), 51);
+        assert_eq!(count_occurrences(&doc, "<section"), 52);
+        assert!(
+            doc.contains("Comments truncated: showing the first 50 comments."),
+            "{doc}"
+        );
+    }
+
+    #[test]
+    fn lemmy_complete_thread_has_no_truncation_notice() {
+        let (title, doc) = lemmy_thread_html_from("https://lemmy.example", 42, &mut |url| {
+            if url.contains("/api/v3/post?") {
+                return Some(json!({"post_view": lemmy_post_view()}));
+            }
+            if url.contains("page=1") {
+                let comments: Vec<Value> = (1..=3)
+                    .map(|i| lemmy_comment(i, &format!("0.{i}"), &format!("Body {i} xyz")))
+                    .collect();
+                return Some(json!({"comments": comments}));
+            }
+            None
+        })
+        .unwrap();
+        assert_eq!(title, "Big thread");
+        assert!(!doc.contains("truncated"), "{doc}");
+    }
+
+    #[test]
+    fn reddit_failed_morechildren_adds_truncation_notice() {
+        let payload = json!([
+            post_listing(),
+            listing(vec![
+                t1(
+                    "a1",
+                    "amy",
+                    "First comment",
+                    "t3_art1",
+                    1767225900.0,
+                    json!("")
+                ),
+                more("m1", "t3_art1", &["e1", "f1"]),
+            ])
+        ]);
+        let (_title, doc) = reddit_thread_html_from_payload(
+            &payload,
+            "https://www.reddit.com/r/rust/comments/art1/launch_thread/",
+            &mut |_url| None,
+        )
+        .unwrap();
+        assert!(doc.contains("First comment"), "{doc}");
+        assert!(
+            doc.contains("Comments truncated: showing the first 1 comments."),
+            "{doc}"
+        );
     }
 
     // -- Lemmy document details ------------------------------------------

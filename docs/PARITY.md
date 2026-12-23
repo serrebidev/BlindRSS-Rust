@@ -9807,3 +9807,23 @@ Rust removes those NPR blocks before the plain and Rich View readers render the 
 Follow-up the same day, audited across Rust, Python, Android and iOS: Short Wave mid-article lines (shortwave@npr.org invite, NPR+ variant without bonus episodes, Listen to Short Wave on Spotify and Apple Podcasts) and The Indicator Connect block (newsletter, Instagram/TikTok/YouTube, Planet Money book, Sell Me A Sasquatch merch) plus its subscribing-to-NPR+ variant leaked in all four; all four strippers now accept both NPR+ wordings and drop those lines (hyphen/en-dash/em-dash bullets) while keeping reporting, credits, and the unlisted Your Next Listen lines. Hidden Brain Skip to content / Skip to footer lines are hiddenbrain.org WordPress skip links, dropped as standalone lines in generic text cleanup in all four (Android/iOS also drop skip-link elements/clutter blocks); the same words inside a sentence stay. Regression cases in crates/core/tests/npr_fulltext.rs, Python tests/test_npr_tollbit_routing.py, Android NprBoilerplateTest, iOS FullTextAuditTests.
 
 Owner\u2019s report (2026-12-20, https://www.thisamericanlife.org/904/theres-a-word-for-that): This American Life episodes carry a \u201cBecome a This American Life Partner to listen ad-free and receive regular bonus episodes\u201d subscription pitch near the top of the text and a \u201cTranscripts are available at thisamericanlife.org / This American Life privacy policy. / Learn more about sponsor message choices.\u201d footer at the bottom. Both blocks live only in the podcast feed\u2019s item descriptions (verified against the live feed and the episode 904 page: the pages do not contain them, and the feed has no content:encoded). Rust removes both blocks for thisamericanlife.org in `strip_thisamericanlife_boilerplate`, matched on the stable cores (\u201cBecome a This American Life Partner to listen ad-free\u201d and \u201cTranscripts are available at thisamericanlife.org\u201d) so the pitch\u2019s seasonal second sentence cannot defeat the match. The cleanup runs in the feed-body conversion, the fetched-page cascade, Rich View cleanup and the stored-text postprocess, alongside `strip_npr_boilerplate`. Regression cases in `crates/core/tests/tal_fulltext.rs` quote the live episode 904 description verbatim, cover the pitch without its gift sentence, and verify unrelated sites keep their content.
+
+## Forum truncation notices (2026-12-22)
+
+The December 12 edition-sync audit recorded Android 0.18.1's forum
+truncation notices as an Android-only fix whose presence in the other
+editions was unverified. Audit of this edition found the gap real:
+lemmy_api_html returned the partial document on a later-page
+failure, discourse_thread_from broke out of its batch loop on a
+failed or post-less batch, and the Reddit expansion loop broke
+silently on a failed morechildren fetch or a cap exit, none of them
+marking the result. All three now end the thread with the Android
+wording ("Comments truncated: showing the first N comments." /
+"Thread truncated: showing the first N posts.") when a later page
+fails, a batch answers partially, wanted Discourse posts never
+arrive, or a request/comment cap stops expansion with comments
+outstanding. First-page failures still fail the version or thread as
+before. This is a deliberate beat-Python fix: Python has no such
+notice. Regression tests in the threads module cover the Lemmy
+later-page failure and complete-thread cases, both Discourse batch
+failures, and the Reddit failed-morechildren case.
