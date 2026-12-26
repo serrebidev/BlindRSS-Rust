@@ -2,4 +2,5 @@
 # Own target dir: xtask builds wxdragon with ship-shape's smaller feature set,
 # and sharing target/debug rewrote the app's wx CMake cache (wxUSE_PRINT=OFF),
 # breaking the next app link with unresolved wxd_Print* symbols.
-xtask = "run --package xtask --target-dir target/xtask --"
+# build-dir too: a machine-wide build-dir would bring the shared cache back.
+xtask = "run --package xtask --target-dir target/xtask --config build.build-dir='target/xtask' --"
