@@ -271,7 +271,7 @@ dependencies = [
  "aes-gcm",
  "alac-encoder",
  "ammonia",
- "base64 0.22.1",
+ "base64 0.23.1",
  "cbc",
  "chacha20poly1305",
  "dom_smoothie",
