@@ -267,7 +267,10 @@ pub fn parse_takeout_zip(bytes: &[u8]) -> Result<TakeoutImport, String> {
         let file = archive
             .by_index(i)
             .map_err(|e| format!("Could not read the Takeout archive: {e}"))?;
-        let probe = format!("/{}", file.name().replace('\\', "/").to_lowercase());
+        let member_name = file
+            .name()
+            .map_err(|e| format!("Could not read the Takeout archive: {e}"))?;
+        let probe = format!("/{}", member_name.replace('\\', "/").to_lowercase());
         if probe.contains("/youtube and youtube music/") {
             youtube_indexes.push(i);
         }
@@ -311,7 +314,10 @@ pub fn parse_takeout_zip(bytes: &[u8]) -> Result<TakeoutImport, String> {
         let mut file = archive
             .by_index(i)
             .map_err(|e| format!("Could not read the Takeout archive: {e}"))?;
-        let display_name = file.name().to_string();
+        let display_name = file
+            .name()
+            .map_err(|e| format!("Could not read the Takeout archive: {e}"))?
+            .into_owned();
         let name = display_name.replace('\\', "/").to_lowercase();
         let size = file.size();
         if name.ends_with("/subscriptions/subscriptions.csv") {

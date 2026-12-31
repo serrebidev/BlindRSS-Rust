@@ -131,7 +131,7 @@ fn zip_names(path: &std::path::Path) -> Vec<String> {
     let file = std::fs::File::open(path).unwrap();
     let mut ar = zip::ZipArchive::new(file).unwrap();
     (0..ar.len())
-        .map(|i| ar.by_index(i).unwrap().name().to_string())
+        .map(|i| ar.by_index(i).unwrap().name().unwrap().into_owned())
         .collect()
 }
 
