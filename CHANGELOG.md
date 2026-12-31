@@ -6,6 +6,11 @@ as `0.1.2-0.1.3`. Each release's section below is its Forgejo release note,
 taken from this file by the release workflow. The in-app updater shows the
 same text.
 
+## 0.1.159
+
+- BlindRSS can now be packaged for Nix and Sona Linux (package.nix in the repo).
+- Dependency updates: base64 0.23.1, tokio 1.55.0, and zip 9.10.1. The zip update changed how archive member names are read; the Takeout import and the backup restore now treat a member name that cannot be decoded as an archive error instead of reading it.
+
 ## 0.1.158
 
 - Forum threads no longer end silently when part of the thread could not be loaded. If a Lemmy, Discourse or Reddit thread stops early because a later page failed or a size limit was reached, the thread now ends with a plain line saying it was truncated and how many comments or posts are shown, matching the Android edition.
