@@ -7244,6 +7244,9 @@ msgstr "未讀:{count}"
 msgid "BlindRSS is already running."
 msgstr "BlindRSS 已在執行中。"
 
+msgid "This copy is updated by your system's software manager, so it cannot update itself."
+msgstr "此副本由系統的軟體管理員更新，因此無法自行更新。"
+
 #~ msgid ""
 #~ "yt-dlp cookies file (cookies.txt) — only needed for age-restricted, "
 #~ "private, or members-only YouTube content. Installed browsers are detected "

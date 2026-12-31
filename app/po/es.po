@@ -7448,6 +7448,9 @@ msgstr "No leídos: {count}"
 msgid "BlindRSS is already running."
 msgstr "BlindRSS ya se está ejecutando."
 
+msgid "This copy is updated by your system's software manager, so it cannot update itself."
+msgstr "Esta copia la actualiza el gestor de software de su sistema, por lo que no puede actualizarse sola."
+
 #~ msgid ""
 #~ "yt-dlp cookies file (cookies.txt) — only needed for age-restricted, "
 #~ "private, or members-only YouTube content. Installed browsers are detected "

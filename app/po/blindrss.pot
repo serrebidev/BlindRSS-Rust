@@ -8956,3 +8956,6 @@ msgstr ""
 
 msgid "Import results, feed refresh failures and full-text failures"
 msgstr ""
+
+msgid "This copy is updated by your system's software manager, so it cannot update itself."
+msgstr ""

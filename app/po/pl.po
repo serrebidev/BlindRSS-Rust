@@ -8459,6 +8459,9 @@ msgstr "BlindRSS jest już uruchomiony."
 msgid "Recommendations"
 msgstr "Polecane"
 
+msgid "This copy is updated by your system's software manager, so it cannot update itself."
+msgstr "Tę kopię aktualizuje menedżer oprogramowania systemu, więc nie może ona zaktualizować się sama."
+
 #~ msgid "News topic feed"
 #~ msgstr "Kanał tematyczny wiadomości"
 

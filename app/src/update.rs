@@ -22,7 +22,7 @@ use std::sync::Arc;
 
 use ship_shape::ui::{self, CheckTrigger};
 use ship_shape::{InstallKind, UpdateChannel, UpdaterConfig};
-use wxdragon::prelude::WxWidget;
+use wxdragon::prelude::{MessageDialog, MessageDialogStyle, WxWidget};
 
 /// The committed release-signing public key (minisign.pub format:
 /// a comment line, then the base64 key).
@@ -49,12 +49,31 @@ pub fn config() -> Arc<UpdaterConfig> {
     )
 }
 
+/// Whether Nix installed this copy (Sona Linux, NixOS). Its folder is read-only, so
+/// updates come from the system and never from here.
+fn installed_by_nix() -> bool {
+    std::env::current_exe().is_ok_and(|exe| exe.starts_with("/nix/store"))
+}
+
 /// Run one update check through ship-shape's UI flow. Manual (the
 /// Check for Updates action) also reports up-to-date and errors;
 /// Automatic (the launch check) only surfaces an available update.
 /// ship-shape refuses to run two checks at once, so repeated or
 /// overlapping triggers are safe.
 pub fn check(parent: &dyn WxWidget, trigger: CheckTrigger) {
+    if installed_by_nix() {
+        if matches!(trigger, CheckTrigger::Manual) {
+            MessageDialog::builder(
+                parent,
+                &patois::t("This copy is updated by your system's software manager, so it cannot update itself."),
+                "BlindRSS",
+            )
+            .with_style(MessageDialogStyle::OK | MessageDialogStyle::IconInformation)
+            .build()
+            .show_modal();
+        }
+        return;
+    }
     ui::run_update_check(config(), parent, UpdateChannel::Stable, trigger);
 }
 
