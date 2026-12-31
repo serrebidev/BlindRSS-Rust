@@ -126,7 +126,10 @@ fn read_backup_members(zip_path: &std::path::Path) -> Result<Vec<(String, Vec<u8
         let mut member = archive
             .by_index(i)
             .map_err(|_| "This file is not a BlindRSS backup.".to_string())?;
-        let name = member.name().to_string();
+        let name = member
+            .name()
+            .map_err(|_| "This file is not a BlindRSS backup.".to_string())?
+            .into_owned();
         if name != DB_NAME && name != CONFIG_NAME && !EXTRA_FILES.contains(&name.as_str()) {
             continue;
         }
