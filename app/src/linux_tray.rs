@@ -96,10 +96,7 @@ impl ksni::Tray for Inner {
 
     fn menu(&self) -> Vec<ksni::MenuItem<Self>> {
         use ksni::menu::StandardItem;
-        fn item(
-            label: String,
-            command: TrayCommand,
-        ) -> ksni::MenuItem<Inner> {
+        fn item(label: String, command: TrayCommand) -> ksni::MenuItem<Inner> {
             StandardItem {
                 // ksni labels are plain text; the & in the wx strings is a mnemonic marker.
                 label: label.replace('&', ""),
@@ -125,10 +122,7 @@ impl ksni::Tray for Inner {
                     .replace("{count}", &self.unread.to_string()),
             ),
             item(self.labels.restore.clone(), TrayCommand::Show),
-            item(
-                self.labels.player_toggle.clone(),
-                TrayCommand::PlayerToggle,
-            ),
+            item(self.labels.player_toggle.clone(), TrayCommand::PlayerToggle),
             ksni::MenuItem::Separator,
             item(self.labels.refresh.clone(), TrayCommand::Refresh),
             ksni::MenuItem::Separator,

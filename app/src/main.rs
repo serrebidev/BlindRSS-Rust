@@ -5172,9 +5172,7 @@ fn main() {
         let use_sni = linux_tray.is_some();
         #[cfg(not(target_os = "linux"))]
         let use_sni = false;
-        if !use_sni
-            && let Some(bmp) = tray_icon_bitmap()
-        {
+        if !use_sni && let Some(bmp) = tray_icon_bitmap() {
             tray.set_icon(
                 &bmp,
                 &blindrss_core::notify::tray_tooltip(tray_split0.0, tray_split0.1),
