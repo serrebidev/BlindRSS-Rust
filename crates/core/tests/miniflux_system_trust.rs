@@ -156,7 +156,13 @@ fn serve(ca: &Ca, name: &str) -> u16 {
     let leaf = params
         .signed_by(&key, &ca.cert, &ca.key)
         .expect("leaf certificate");
-    let config = rustls::ServerConfig::builder()
+    // Explicit ring provider: ServerConfig::builder() is deprecated in
+    // rustls 0.23.49; ring is the only provider the dev-dependency enables.
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
+    let config = rustls::ServerConfig::builder_with_provider(provider)
+        .with_safe_default_protocol_versions()
+        .expect("TLS protocol versions")
         .with_no_client_auth()
         .with_single_cert(
             vec![
