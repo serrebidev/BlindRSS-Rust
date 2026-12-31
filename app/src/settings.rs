@@ -437,7 +437,17 @@ fn inoreader_listener_connect(
         };
         let cert_der = rustls::pki_types::CertificateDer::from(cert.cert.der().to_vec());
         let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(cert.key_pair.serialize_der().into());
-        let server_cfg = match rustls::ServerConfig::builder()
+        // Explicit ring provider: ServerConfig::builder() is deprecated in
+        // rustls 0.23.49; ring is the only provider this crate enables.
+        #[allow(deprecated)]
+        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let builder = match rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+        {
+            Ok(b) => b,
+            Err(e) => return send(Err(format!("tls versions: {e}"))),
+        };
+        let server_cfg = match builder
             .with_no_client_auth()
             .with_single_cert(vec![cert_der], key_der)
         {

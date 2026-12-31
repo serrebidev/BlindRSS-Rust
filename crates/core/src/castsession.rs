@@ -260,8 +260,18 @@ impl CastSession {
     /// Connect to a device's CASTv2 port and perform the virtual
     /// connection handshake with the receiver.
     pub fn connect(host: &str, port: u16) -> Result<Self, String> {
+        // rustls 0.23.48/0.23.49 deprecate ring::default_provider() (ring
+        // has no post-quantum groups) and ClientConfig::builder(). Ring is
+        // the only provider this crate enables, and this config uses a
+        // custom verifier for a local Cast device, so name the provider
+        // explicitly and allow the deprecation at this one site.
+        #[allow(deprecated)]
         let _ = rustls::crypto::ring::default_provider().install_default();
-        let config = rustls::ClientConfig::builder()
+        #[allow(deprecated)]
+        let provider = Arc::new(rustls::crypto::ring::default_provider());
+        let config = rustls::ClientConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
+            .map_err(|e| format!("tls versions: {e}"))?
             .dangerous()
             .with_custom_certificate_verifier(Arc::new(NoVerify))
             .with_no_client_auth();
