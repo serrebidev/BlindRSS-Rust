@@ -437,12 +437,21 @@ fn inoreader_listener_connect(
         };
         let cert_der = rustls::pki_types::CertificateDer::from(cert.cert.der().to_vec());
         let key_der = rustls::pki_types::PrivateKeyDer::Pkcs8(cert.key_pair.serialize_der().into());
-        let server_cfg = match rustls::ServerConfig::builder()
-            .with_no_client_auth()
-            .with_single_cert(vec![cert_der], key_der)
+        // Explicit ring provider: ServerConfig::builder() is deprecated in
+        // rustls 0.23.49; ring is the only provider this crate enables.
+        #[allow(deprecated)]
+        let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
+        let server_cfg = match rustls::ServerConfig::builder_with_provider(provider)
+            .with_safe_default_protocol_versions()
         {
-            Ok(c) => std::sync::Arc::new(c),
-            Err(e) => return send(Err(format!("tls config: {e}"))),
+            Ok(b) => match b
+                .with_no_client_auth()
+                .with_single_cert(vec![cert_der], key_der)
+            {
+                Ok(c) => std::sync::Arc::new(c),
+                Err(e) => return send(Err(format!("tls config: {e}"))),
+            },
+            Err(e) => return send(Err(format!("tls versions: {e}"))),
         };
         let listener = match std::net::TcpListener::bind("127.0.0.1:18423") {
             Ok(l) => l,
