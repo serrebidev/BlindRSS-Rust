@@ -5163,7 +5163,6 @@ fn main() {
             Db::open(&db_path())
                 .ok()
                 .and_then(|db| db.unread_count(None).ok())
-                .map(|n| n as i64)
                 .unwrap_or(0),
             blindrss_core::notify::tray_tooltip(tray_split0.0, tray_split0.1),
         )
@@ -12589,7 +12588,7 @@ fn main() {
                     tray_unread_last.set(total);
                     #[cfg(target_os = "linux")]
                     if let Some(lt) = &linux_tray_tick {
-                        lt.set_unread(total as i64);
+                        lt.set_unread(total);
                     }
                     #[cfg(not(target_os = "linux"))]
                     if let Some(item) = tray_menu_tick.borrow().find_item(TRAY_UNREAD) {
