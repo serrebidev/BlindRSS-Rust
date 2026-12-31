@@ -27,7 +27,7 @@ cbc = { version = "0.1", features = ["block-padding", "alloc"] }
 sha1 = "0.10"
 ring = "0.17"
 alac-encoder = "0.3"
-rsa = { version = "0.9", default-features = false, features = ["std", "getrandom"] }
+rsa = { version = "0.10", default-features = false, features = ["std", "getrandom"] }
 ammonia = "4.2.4"
 pulldown-cmark = "0.13"
 url = "2.5.8"
