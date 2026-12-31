@@ -441,17 +441,18 @@ fn inoreader_listener_connect(
         // rustls 0.23.49; ring is the only provider this crate enables.
         #[allow(deprecated)]
         let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
-        let server_cfg = match rustls::ServerConfig::builder_with_provider(provider)
+        let builder = match rustls::ServerConfig::builder_with_provider(provider)
             .with_safe_default_protocol_versions()
         {
-            Ok(b) => match b
-                .with_no_client_auth()
-                .with_single_cert(vec![cert_der], key_der)
-            {
-                Ok(c) => std::sync::Arc::new(c),
-                Err(e) => return send(Err(format!("tls config: {e}"))),
-            },
+            Ok(b) => b,
             Err(e) => return send(Err(format!("tls versions: {e}"))),
+        };
+        let server_cfg = match builder
+            .with_no_client_auth()
+            .with_single_cert(vec![cert_der], key_der)
+        {
+            Ok(c) => std::sync::Arc::new(c),
+            Err(e) => return send(Err(format!("tls config: {e}"))),
         };
         let listener = match std::net::TcpListener::bind("127.0.0.1:18423") {
             Ok(l) => l,
