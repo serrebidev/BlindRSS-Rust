@@ -2157,10 +2157,8 @@ msgid ""
 "Each event can announce via speech, Braille, both, or neither.\n"
 "Braille output is most reliable on Windows with NVDA or JAWS."
 msgstr ""
-"Программа экранного доступа объявляет ключевые действия, выполняемые "
-"клавиатурными командами.\n"
-"Каждое событтие может быть объявлено  через речь, брайль,обоими способами "
-"или никак.\n"
+"Программа экранного доступа объявляет ключевые действия, выполняемые клавиатурными командами.\n"
+"Каждое событтие может быть объявлено через речь, брайль,обоими способами или никак.\n"
 "Брайлевский вывод наиболее надёжен на Windows с NVDA или JAWS."
 
 #: gui/dialogs.py:3585
@@ -4094,8 +4092,8 @@ msgid ""
 "Check the app's notification permission in System Settings > Notifications "
 "and that Do Not Disturb is off."
 msgstr ""
-"Проверьте разрешения приложения на отправку уведомлений  в настройках по "
-"пути \"Система\" > \"Уведомления\", а также, что кнопка \"Не беспокоить\" не "
+"Проверьте разрешения приложения на отправку уведомлений в настройках по пути"
+" \"Система\" > \"Уведомления\", а также, что кнопка \"Не беспокоить\" не "
 "нажата."
 
 #: gui/dialogs.py:2459
@@ -6581,7 +6579,7 @@ msgstr "Тогда сделать это"
 #: gui/mainframe.py:15931
 msgid "Move to category (full path, blank for none)"
 msgstr ""
-"Переместить в категорию  (полный путь, пусто для отказа от этого действия)"
+"Переместить в категорию (полный путь, пусто для отказа от этого действия)"
 
 #: gui/mainframe.py:15942
 msgid "Also show under category (label, blank for none)"
@@ -9386,7 +9384,7 @@ msgid "Restored {done} article(s); {failed} failed and remain in the list"
 msgstr "Восстановлено статей: {done}; {failed} не удалось, они остаются в списке"
 
 msgid "RSS Log"
-msgstr ""
+msgstr "Журнал RSS"
 
 msgid "Show:"
 msgstr ""
@@ -9395,7 +9393,7 @@ msgid "All categories"
 msgstr ""
 
 msgid "Full text"
-msgstr ""
+msgstr "Полный текст"
 
 msgid "Category filter"
 msgstr ""
@@ -9404,10 +9402,10 @@ msgid "RSS Log entries"
 msgstr ""
 
 msgid "Time"
-msgstr ""
+msgstr "Время"
 
 msgid "Message"
-msgstr ""
+msgstr "Сообщение"
 
 msgid "Entry details:"
 msgstr ""
@@ -9428,7 +9426,7 @@ msgid "No RSS log entries yet. Import results, feed refresh failures and full-te
 msgstr ""
 
 msgid "Export RSS Log"
-msgstr ""
+msgstr "Экспорт журнала RSS"
 
 msgid "Clear the RSS log? Stored entries will be removed."
 msgstr ""
@@ -9437,7 +9435,62 @@ msgid "Clear RSS Log"
 msgstr ""
 
 msgid "RSS &Log..."
-msgstr ""
+msgstr "&Журнал RSS..."
 
 msgid "Import results, feed refresh failures and full-text failures"
 msgstr ""
+
+msgid "Import"
+msgstr "Импорт"
+
+msgid "Back 60 seconds"
+msgstr "Назад на 60 секунд"
+
+msgid "Forward 60 seconds"
+msgstr "Вперёд на 60 секунд"
+
+msgid "Jump to Time"
+msgstr "Перейти ко времени"
+
+msgid "Enter time as hours:minutes:seconds, minutes:seconds or seconds:"
+msgstr "Введите время как часы:минуты:секунды, минуты:секунды или секунды:"
+
+msgid "Invalid time. Use e.g. 1:23:45, 1:23 or 90."
+msgstr "Неверное время. Используйте, например, 1:23:45, 1:23 или 90."
+
+msgid ""
+"To use your YouTube login with yt-dlp:\n"
+"\n"
+"1. Install a cookies.txt exporter extension in your browser, e.g. \"Get cookies.txt LOCALLY\".\n"
+"2. Open youtube.com and make sure you are signed in.\n"
+"3. Click the extension and Export to download a cookies.txt.\n"
+"4. Come back here and choose \"Find my export\".\n"
+"\n"
+"Cookies are only needed for age-restricted, private, or members-only videos. Firefox and LibreWolf do not need this — their cookies are detected automatically."
+msgstr ""
+"Чтобы использовать свой логин на YouTube с помощью yt-dlp:\n"
+"\n"
+"1. Установите в ваш браузер расширение, экспортирующее cookies.txt, например, \"Get cookies.txt LOCALLY\".\n"
+"2. Откройте youtube.com и убедитесь, что вы вошли в систему.\n"
+"3. Нажмите на расширение и выполните экспорт, чтобы загрузить cookies.txt .\n"
+"4. Вернитесь сюда и выберите \"Найти мой экспорт\".\n"
+"\n"
+"Файлы cookies необходимы только для видео с возрастными ограничениями, закрытых или доступных подписчикам. Firefox и LibreWolf в этом не нуждаются — их файлы cookies обнаруживаются автоматически."
+
+#: gui/dialogs.py:1750
+msgid ""
+"Show repeated article titles only once, keeping the newest copy (hides "
+"duplicates from republished stories and overlapping feeds)"
+msgstr ""
+"Показывать повторяющиеся названия статей только один раз, сохраняя самую "
+"свежую копию (скрывает дубликаты из переизданных историй и пересекающихся "
+"каналов)."
+
+#: app/src/settings.rs (Python PR #160 parity)
+msgid ""
+"Notify about an article title only once, even when several feeds carry the "
+"same story or a feed reports it as new again"
+msgstr ""
+"Уведомлять о названии статьи только один раз, даже если в нескольких каналах"
+" есть одна и та же статья, или канал снова сообщает о ней как о новой"
+
